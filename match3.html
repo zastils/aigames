@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Match-3 — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;
+    touch-action:none;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #hud{display:flex;gap:18px;font-size:13px;}#hud b{color:#b8ffc0;font-variant-numeric:tabular-nums;}
+  canvas{display:block;border:1px solid #1c3a1f;border-radius:8px;background:#0a0c11;image-rendering:pixelated;
+    width:min(92vw,440px);height:auto;aspect-ratio:1/1;touch-action:none;}
+  #bar{display:flex;gap:8px;}
+  #bar button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 14px;font-family:inherit;font-size:12px;font-weight:700;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
+    border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>MATCH-3</h1>
+  <div id="hud"><span>Score <b id="score">0</b></span><span>Moves <b id="moves">30</b></span></div>
+  <canvas id="cv" width="440" height="440" aria-label="Match-3"></canvas>
+  <div id="bar"><button id="restart" type="button">New game</button></div>
+  <p id="hint">Swap two adjacent gems to make 3+ in a row/column. Chains multiply! Swipe or click two neighbors. <kbd>R</kbd>... (press New game)</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const elScore=document.getElementById("score"),elMoves=document.getElementById("moves");
+  const N=8, CELL=W/N, TYPES=6;
+  const COLORS=["#ef4d5a","#ff9f43","#f5e642","#4ad66d","#4d7dff","#b065e3"];
+  let grid,score,moves,busy,sel,over,moveCount;
+
+  function rnd(){return Math.floor(Math.random()*TYPES);}
+  function startGame(){ score=0;moves=30;over=false;sel=null;busy=false; moveCount=0;
+    grid=[]; for(let i=0;i<N*N;i++)grid.push(rnd());
+    // remove any pre-existing matches
+    let guard=0; while(findMatches().length && guard++<100){ for(const i of findMatches())grid[i]=rnd(); }
+    render();sync();
+  }
+  function sync(){elScore.textContent=score;elMoves.textContent=moves;}
+
+  function idx(x,y){return y*N+x;}
+  function findMatches(){
+    const mark=new Set();
+    // horizontal
+    for(let y=0;y<N;y++){ let run=1; for(let x=1;x<=N;x++){ const cur=x<N?grid[idx(x,y)]:-1, prev=grid[idx(x-1,y)];
+        if(cur===prev && cur!==-1 && cur!==null){run++;} else { if(run>=3){ for(let k=x-run;k<x;k++)mark.add(idx(k,y)); } run=1; } } }
+    // vertical
+    for(let x=0;x<N;x++){ let run=1; for(let y=1;y<=N;y++){ const cur=y<N?grid[idx(x,y)]:-1, prev=grid[idx(x,y-1)];
+        if(cur===prev && cur!==-1 && cur!==null){run++;} else { if(run>=3){ for(let k=y-run;k<y;k++)mark.add(idx(x,k)); } run=1; } } }
+    return [...mark];
+  }
+
+  async function swap(a,b){
+    if(over||busy)return;
+    const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y); if(dx+dy!==1)return;
+    busy=true; moves--; sync();
+    const ia=idx(a.x,a.y), ib=idx(b.x,b.y);
+    [grid[ia],grid[ib]]=[grid[ib],grid[ia]]; render(); await wait(160);
+    if(findMatches().length===0){ [grid[ia],grid[ib]]=[grid[ib],grid[ia]]; render(); await wait(160); busy=false; return; }
+    await resolve();
+    busy=false; sync(); if(moves<=0)endGame();
+  }
+
+  async function resolve(){
+    let chain=1;
+    while(true){
+      const matches=findMatches(); if(matches.length===0)break;
+      score += matches.length*10*chain; sync();
+      for(const i of matches)grid[i]=null; render(); await wait(200);
+      // gravity + refill
+      for(let x=0;x<N;x++){
+        let col=[]; for(let y=N-1;y>=0;y--){ const v=grid[idx(x,y)]; if(v!==null&&v!==undefined)col.push(v); }
+        for(let y=N-1;y>=0;y--){ grid[idx(x,y)] = col.length? col.shift() : rnd(); }
+      }
+      render(); await wait(200); chain++;
+    }
+  }
+  function endGame(){ over=true; render(); }
+  function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,W,H);
+    // grid lines
+    ctx.strokeStyle="rgba(124,252,0,.08)";
+    for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(W,i*CELL);ctx.stroke();}
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const v=grid[idx(x,y)]; const px=x*CELL, py=y*CELL;
+      if(v===null||v===undefined)continue;
+      ctx.fillStyle=COLORS[v]; const pad=4;
+      roundRect(ctx,px+pad,py+pad,CELL-2*pad,CELL-2*pad,8);
+      ctx.fillStyle="rgba(255,255,255,.25)";ctx.fillRect(px+pad+3,py+pad+3,CELL-2*pad-6,5);
+    }
+    // selection
+    if(sel){ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.strokeRect(sel.x*CELL+1.5,sel.y*CELL+1.5,CELL-3,CELL-3);ctx.lineWidth=1;}
+    if(over){ctx.fillStyle="rgba(5,7,5,.8)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#7CFC00";ctx.font="20px monospace";ctx.textAlign="center";ctx.fillText("Out of moves! Score "+score,W/2,H/2-8);ctx.fillText("New game to play again",W/2,H/2+18);}
+  }
+  function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fill();}
+
+  function cellAt(clientX,clientY){ const r=cv.getBoundingClientRect(); const x=Math.floor((clientX-r.left)/r.width*N), y=Math.floor((clientY-r.top)/r.height*N); if(x<0||y<0||x>=N||y>=N)return null; return {x,y}; }
+
+  // click select then click neighbor, or swipe
+  cv.addEventListener("pointerdown",e=>{ e.preventDefault(); const c=cellAt(e.clientX,e.clientY); if(!c)return;
+    dragStart=c; if(sel){ if(Math.abs(sel.x-c.x)+Math.abs(sel.y-c.y)===1){ const a=sel;sel=null;render();swap(a,c); } else { sel=c; render(); } } else { sel=c; render(); } });
+  let dragStart=null;
+  cv.addEventListener("pointerup",e=>{ if(!dragStart)return; const c=cellAt(e.clientX,e.clientY); if(c&&(c.x!==dragStart.x||c.y!==dragStart.y)&&Math.abs(c.x-dragStart.x)+Math.abs(c.y-dragStart.y)===1){ sel=null; swap(dragStart,c); } dragStart=null; });
+  document.getElementById("restart").addEventListener("click",startGame);
+  document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+  startGame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Pong — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100%;padding:54px 10px 10px;gap:8px;
+    touch-action:none;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  canvas{display:block;border:1px solid #1c3a1f;border-radius:8px;background:#0a0c11;image-rendering:pixelated;
+    width:min(92vw,760px);height:auto;aspect-ratio:4/3;touch-action:none;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:760px;}
+  #hint kbd{background:#14241a;border:1px solid #1c3a1f;border-radius:4px;padding:1px 5px;font-size:10px;}
+  /* retro CRT */
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.20) 0,rgba(0,0,0,.20) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;
+    background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;
+    font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>PONG</h1>
+  <canvas id="cv" width="640" height="480" aria-label="Pong"></canvas>
+  <p id="hint">
+    <b>Local 2-player.</b> P1 <kbd>W</kbd><kbd>S</kbd> · P2 <kbd>↑</kbd><kbd>↓</kbd> · first to 11 wins · <kbd>R</kbd> restart.<br>
+    Touch: left half controls P1, right half controls P2 (drag).
+  </p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const PW=10,PH=70,PM=14,BR=7,WIN=11;
+  let p1,p2,ball,s1,s2,wait,over,winner,last=performance.now();
+
+  function resetBall(dir){ ball={x:W/2,y:H/2,vx:dir*240,vy:(Math.random()*2-1)*160,speed:240}; wait=0.8; }
+  function startGame(){ p1={y:H/2-PH/2};p2={y:H/2-PH/2};s1=0;s2=0;over=false;winner="";resetBall(Math.random()<0.5?1:-1); }
+
+  function update(dt){
+    if(over)return;
+    // keyboard
+    const sp=380;
+    if(keys.w)p1.y-=sp*dt; if(keys.s)p1.y+=sp*dt;
+    if(keys.up)p2.y-=sp*dt; if(keys.down)p2.y+=sp*dt;
+    p1.y=Math.max(0,Math.min(H-PH,p1.y)); p2.y=Math.max(0,Math.min(H-PH,p2.y));
+    if(wait>0){ wait-=dt; return; }
+    ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
+    if(ball.y-BR<0){ball.y=BR;ball.vy=Math.abs(ball.vy);}
+    if(ball.y+BR>H){ball.y=H-BR;ball.vy=-Math.abs(ball.vy);}
+    // paddles
+    if(ball.vx<0 && ball.x-BR<=PM+PW && ball.x-BR>PM-6 && ball.y>=p1.y-BR && ball.y<=p1.y+PH+BR){
+      ball.x=PM+PW+BR; const hit=(ball.y-(p1.y+PH/2))/(PH/2); const ns=Math.min(620,ball.speed+18); ball.speed=ns;
+      ball.vx=Math.cos(hit*1.0)*ns; ball.vy=Math.sin(hit*1.0)*ns; if(ball.vx<0)ball.vx=-ball.vx;
+    }
+    if(ball.vx>0 && ball.x+BR>=W-PM-PW && ball.x+BR<W-PM+6 && ball.y>=p2.y-BR && ball.y<=p2.y+PH+BR){
+      ball.x=W-PM-PW-BR; const hit=(ball.y-(p2.y+PH/2))/(PH/2); const ns=Math.min(620,ball.speed+18); ball.speed=ns;
+      ball.vx=-Math.cos(hit*1.0)*ns; ball.vy=Math.sin(hit*1.0)*ns; if(ball.vx>0)ball.vx=-ball.vx;
+    }
+    // score
+    if(ball.x+BR<0){ s2++; if(s2>=WIN){over=true;winner="P2";}else resetBall(1); }
+    if(ball.x-BR>W){ s1++; if(s1>=WIN){over=true;winner="P1";}else resetBall(-1); }
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,W,H);
+    // center line
+    ctx.strokeStyle="rgba(124,252,0,.3)";ctx.lineWidth=2;ctx.setLineDash([8,10]);
+    ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+    // scores
+    ctx.fillStyle="#b8ffc0";ctx.font="40px monospace";ctx.textAlign="center";
+    ctx.fillText(s1,W/2-50,52);ctx.fillText(s2,W/2+50,52);
+    // paddles + ball
+    ctx.fillStyle="#7CFC00";ctx.fillRect(PM,p1.y,PW,PH);ctx.fillRect(W-PM-PW,p2.y,PW,PH);
+    ctx.fillStyle="#fff";ctx.fillRect(ball.x-BR,ball.y-BR,BR*2,BR*2);
+    if(over){ ctx.fillStyle="#7CFC00";ctx.font="22px monospace";ctx.fillText(winner+" WINS - R to restart",W/2,H/2); }
+  }
+
+  function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(frame);}
+
+  // keyboard
+  const keys={};
+  const KD={w:"w",s:"s",ArrowUp:"up",ArrowDown:"down"};
+  window.addEventListener("keydown",e=>{
+    if(e.key==="ArrowUp"||e.key==="ArrowDown"||e.key===" ")e.preventDefault();
+    if(KD[e.key])keys[KD[e.key]]=true;
+    if(e.key==="r"||e.key==="R")startGame();
+  });
+  window.addEventListener("keyup",e=>{ if(KD[e.key])keys[KD[e.key]]=false; });
+
+  // touch: left half -> p1, right half -> p2
+  const active={};
+  function touchY(el,clientY){const r=cv.getBoundingClientRect();return (clientY-r.top)/r.height*H;}
+  cv.addEventListener("pointerdown",e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); const side=(e.clientX-r.left)<r.width/2?"p1":"p2"; active[e.pointerId]={side}; moveTouch(side,e.clientY); });
+  cv.addEventListener("pointermove",e=>{ const a=active[e.pointerId]; if(a)moveTouch(a.side,e.clientY); });
+  cv.addEventListener("pointerup",e=>{ delete active[e.pointerId]; });
+  cv.addEventListener("pointercancel",e=>{ delete active[e.pointerId]; });
+  function moveTouch(side,clientY){ const y=Math.max(0,Math.min(H-PH,touchY(cv,clientY)-PH/2)); if(side==="p1")p1.y=y; else p2.y=y; }
+  document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+  startGame(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

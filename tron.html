@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Tron — light cycles, single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100%;padding:54px 10px 10px;gap:8px;
+    touch-action:none;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #hud{display:flex;gap:18px;font-size:13px;}#hud b{font-variant-numeric:tabular-nums;}
+  #p1c{color:#4d7dff;}#p2c{color:#ef4d5a;}
+  canvas{display:block;border:1px solid #1c3a1f;border-radius:8px;background:#0a0c11;image-rendering:pixelated;
+    width:min(92vw,480px);height:auto;aspect-ratio:1/1;touch-action:none;}
+  #bar{display:flex;gap:8px;}#bar button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 14px;font-family:inherit;font-size:12px;font-weight:700;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:520px;}
+  #hint kbd{background:#14241a;border:1px solid #1c3a1f;border-radius:4px;padding:1px 5px;font-size:10px;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
+    border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>TRON</h1>
+  <div id="hud"><span id="p1c">P1 <b id="s1">0</b></span><span id="p2c">P2 <b id="s2">0</b></span></div>
+  <canvas id="cv" width="480" height="480" aria-label="Tron light cycles"></canvas>
+  <div id="bar"><button id="restart" type="button">New round</button><button id="reset" type="button">Reset scores</button></div>
+  <p id="hint"><b>Local 2-player.</b> <span id="p1c">P1 arrows</span> vs <span id="p2c">P2 WASD</span>. Leave your trail; don't hit walls, yours, or theirs. Last cycle moving wins. <kbd>R</kbd> new round.</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const elS1=document.getElementById("s1"),elS2=document.getElementById("s2");
+  const N=60, CELL=W/N;                 // grid cells; tick moves one cell
+  const C1="#4d7dff", C2="#ef4d5a";
+  let grid,p1,p2,state,s1,s2,tickTimer,last=performance.now(),roundEndT;
+
+  function clearGrid(){ grid=new Uint8Array(N*N); }
+  function startRound(){
+    clearGrid();
+    p1={x:8,y:Math.floor(N/2),dx:1,dy:0,ndx:1,ndy:0,alive:true,color:C1,id:1};
+    p2={x:N-9,y:Math.floor(N/2),dx:-1,dy:0,ndx:-1,ndy:0,alive:true,color:C2,id:2};
+    // mark starting cells
+    grid[p1.y*N+p1.x]=1; grid[p2.y*N+p2.x]=2;
+    state="playing"; tickTimer=0; roundEndT=0; render(); sync();
+  }
+  function sync(){ elS1.textContent=s1; elS2.textContent=s2; }
+
+  function isFree(x,y){ return x>=0&&y>=0&&x<N&&y<N&&grid[y*N+x]===0; }
+
+  function step(){
+    // apply queued directions (no reversing)
+    applyDir(p1); applyDir(p2);
+    const n1={x:p1.x+p1.dx,y:p1.y+p1.dy}, n2={x:p2.x+p2.dx,y:p2.y+p2.dy};
+    const a1=p1.alive, a2=p2.alive;
+    const ok1=a1 && isFree(n1.x,n1.y), ok2=a2 && isFree(n2.x,n2.y);
+    // simultaneous crash into same cell
+    const collideSame = ok1&&ok2&&n1.x===n2.x&&n1.y===n2.y;
+    // swapping heads (crossing)
+    const crossing = ok1&&ok2&&n1.x===p2.x&&n1.y===p2.y&&n2.x===p1.x&&n2.y===p1.y;
+
+    let alive1=ok1, alive2=ok2;
+    if(collideSame){alive1=false;alive2=false;}
+    if(crossing){alive1=false;alive2=false;}
+    // can't move into a cell the other will vacate? Tron keeps trails, so cells never vacate. isFree checks current trails; targets checked.
+    if(a1 && !ok1)alive1=false; if(a2&&!ok2)alive2=false;
+
+    if(alive1){p1.x=n1.x;p1.y=n1.y;grid[p1.y*N+p1.x]=1;}
+    if(alive2){p2.x=n2.x;p2.y=n2.y;grid[p2.y*N+p2.x]=2;}
+    p1.alive=alive1;p2.alive=alive2;
+
+    if(!alive1||!alive2){ endRound(); }
+  }
+  function applyDir(p){ if(!(p.ndx===-p.dx&&p.ndy===-p.dy)){p.dx=p.ndx;p.dy=p.ndy;} }
+
+  function endRound(){
+    if(state!=="playing")return; state="roundover";
+    if(p1.alive&&!p2.alive)s1++; else if(p2.alive&&!p1.alive)s2++;   // else draw
+    sync(); render();
+    roundEndT=1.2;
+  }
+
+  function update(dt){
+    if(state==="roundover"){ roundEndT-=dt; if(roundEndT<=0)startRound(); return; }
+    if(state!=="playing")return;
+    tickTimer+=dt; const T=0.07;
+    while(tickTimer>=T && state==="playing"){ tickTimer-=T; step(); }
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,W,H);
+    // trails
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const v=grid[y*N+x]; if(!v)continue;
+      ctx.fillStyle=v===1?C1:C2; ctx.fillRect(x*CELL+0.5,y*CELL+0.5,CELL-1,CELL-1); }
+    // heads
+    drawHead(p1); drawHead(p2);
+    if(state==="roundover"){ ctx.fillStyle="#b8ffc0";ctx.font="16px monospace";ctx.textAlign="center";ctx.fillText(p1.alive&&!p2.alive?"P1 wins!":p2.alive&&!p1.alive?"P2 wins!":"Draw",W/2,W/2); }
+  }
+  function drawHead(p){ if(!p.alive)return; ctx.fillStyle="#fff"; ctx.fillRect(p.x*CELL+0.5,p.y*CELL+0.5,CELL-1,CELL-1); ctx.fillStyle=p.color;ctx.fillRect(p.x*CELL+2,p.y*CELL+2,CELL-4,CELL-4); }
+
+  function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(frame);}
+
+  // keyboard
+  window.addEventListener("keydown",e=>{
+    if(e.key.startsWith("Arrow"))e.preventDefault();
+    // P1 arrows
+    if(e.key==="ArrowUp")p1.ndx=0,p1.ndy=-1; else if(e.key==="ArrowDown")p1.ndx=0,p1.ndy=1; else if(e.key==="ArrowLeft")p1.ndx=-1,p1.ndy=0; else if(e.key==="ArrowRight")p1.ndx=1,p1.ndy=0;
+    // P2 wasd
+    const k=e.key;
+    if(k==="w"||k==="W")p2.ndx=0,p2.ndy=-1; else if(k==="s"||k==="S")p2.ndx=0,p2.ndy=1; else if(k==="a"||k==="A")p2.ndx=-1,p2.ndy=0; else if(k==="d"||k==="D")p2.ndx=1,p2.ndy=0;
+    if(k==="r"||k==="R")startRound();
+  });
+  document.getElementById("restart").addEventListener("click",startRound);
+  document.getElementById("reset").addEventListener("click",()=>{s1=0;s2=0;sync();startRound();});
+  document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+  s1=0;s2=0; startRound(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

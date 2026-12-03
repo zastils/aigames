@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Minesweeper — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;
+    touch-action:manipulation;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
+  select,button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;font-weight:700;}
+  button:active{background:#14241a;}
+  #status{display:flex;gap:16px;font-size:13px;}
+  #status b{color:#b8ffc0;font-variant-numeric:tabular-nums;}
+  #grid{display:grid;gap:3px;background:#0c120d;border:1px solid #1c3a1f;border-radius:8px;padding:6px;}
+  .cell{width:clamp(20px,5.5vw,30px);height:clamp(20px,5.5vw,30px);display:flex;align-items:center;justify-content:center;
+    background:#1c3a1f;border:1px solid #14241a;border-radius:3px;font-weight:700;font-size:13px;cursor:pointer;}
+  .cell.revealed{background:#0a0c11;border-color:#0a0c11;cursor:default;}
+  .cell.flag{background:#3a2a1a;}
+  .cell.mine{background:#3a1414;}
+  .cell.wrong{background:#5a1a1a;}
+  .n1{color:#4d7dff;} .n2{color:#4ad66d;} .n3{color:#ef4d5a;} .n4{color:#b065e3;}
+  .n5{color:#ff9f43;} .n6{color:#2ee6e6;} .n7{color:#e7ecf3;} .n8{color:#8b95a7;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:520px;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.5) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;
+    background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;
+    font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>MINESWEEPER</h1>
+  <div id="bar">
+    <select id="diff" aria-label="difficulty">
+      <option value="easy">Easy 9×9</option>
+      <option value="medium">Medium 16×16</option>
+      <option value="hard">Hard 30×16</option>
+    </select>
+    <button id="restart" type="button">New game</button>
+    <button id="flagToggle" type="button">🚩 Flag: off</button>
+  </div>
+  <div id="status"><span>💣 <b id="mines">0</b></span><span>🚩 <b id="flags">0</b></span><span>⏱ <b id="time">0</b></span><span id="msg" style="color:#7CFC00;"></span></div>
+  <div id="grid" role="grid"></div>
+  <p id="hint">Click to reveal · right-click (or Flag mode / long-press) to flag a mine · first click is always safe. Clear every non-mine cell!</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const gridEl=document.getElementById("grid");
+  const elMines=document.getElementById("mines"),elFlags=document.getElementById("flags"),elTime=document.getElementById("time"),elMsg=document.getElementById("msg");
+  const diffs={easy:{w:9,h:9,m:10},medium:{w:16,h:16,m:40},hard:{w:30,h:16,m:99}};
+
+  let W,H,M,cells,minesLeft,flags,revealed,state,started,timer,secs,flagMode;
+
+  function startGame(){
+    const d=diffs[document.getElementById("diff").value]; W=d.w;H=d.h;M=d.m;
+    cells=[]; for(let i=0;i<W*H;i++)cells.push({mine:false,revealed:false,flag:false,n:0});
+    minesLeft=M; flags=0; revealed=0; state="playing"; started=false; flagMode=flagMode||false;
+    clearInterval(timer); secs=0; elTime.textContent=0; elMsg.textContent="";
+    gridEl.style.gridTemplateColumns=`repeat(${W},1fr)`;
+    render(); sync();
+  }
+
+  function placeMines(safeIdx){
+    let placed=0;
+    const safe=new Set([safeIdx, ...neighbors(safeIdx)]);
+    while(placed<M){
+      const i=Math.floor(Math.random()*W*H);
+      if(cells[i].mine || safe.has(i)) continue;
+      cells[i].mine=true; placed++;
+    }
+    // neighbor counts
+    for(let i=0;i<W*H;i++){ if(cells[i].mine){cells[i].n=-1;continue;} cells[i].n=neighbors(i).filter(j=>cells[j].mine).length; }
+  }
+
+  function neighbors(i){
+    const x=i%W, y=Math.floor(i/W), out=[];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue; const nx=x+dx,ny=y+dy;
+      if(nx>=0&&nx<W&&ny>=0&&ny<H)out.push(ny*W+nx);
+    }
+    return out;
+  }
+
+  function reveal(i){
+    if(state!=="playing")return;
+    const c=cells[i]; if(c.revealed||c.flag)return;
+    if(!started){ started=true; placeMines(i); timer=setInterval(()=>{secs++;elTime.textContent=secs;},1000); }
+    if(c.mine){ c.revealed=true; lose(); render(); return; }
+    flood(i); checkWin(); render();
+  }
+
+  function flood(i){
+    const c=cells[i]; if(c.revealed||c.flag)return; c.revealed=true; revealed++;
+    if(c.n===0){ for(const j of neighbors(i)) if(!cells[j].revealed) flood(j); }
+  }
+
+  function toggleFlag(i){
+    if(state!=="playing")return; const c=cells[i]; if(c.revealed)return;
+    c.flag=!c.flag; flags+=c.flag?1:-1; sync(); render();
+  }
+
+  function checkWin(){ if(revealed===W*H-M){ win(); } }
+  function win(){ state="won"; clearInterval(timer); elMsg.textContent="✔ You win!"; sync(); }
+  function lose(){ state="lost"; clearInterval(timer); elMsg.textContent="💥 Boom!"; for(const c of cells)if(c.mine)c.revealed=true; sync(); }
+
+  function sync(){ elMines.textContent=M-flags; elFlags.textContent=flags; }
+
+  function render(){
+    gridEl.innerHTML="";
+    for(let i=0;i<W*H;i++){
+      const c=cells[i],d=document.createElement("div");
+      d.className="cell"; d.setAttribute("role","gridcell"); d.dataset.i=i;
+      if(c.revealed){
+        d.classList.add("revealed");
+        if(c.mine){ d.textContent="💣"; d.classList.add("mine"); }
+        else if(c.n>0){ d.textContent=c.n; d.classList.add("n"+c.n); }
+      } else if(c.flag){ d.textContent="🚩"; d.classList.add("flag"); }
+      // lost: show wrongly flagged
+      if(state==="lost" && c.flag && !c.mine){ d.classList.add("wrong"); }
+      gridEl.appendChild(d);
+    }
+  }
+
+  // input: left reveal, right flag, long-press flag
+  let lpTimer=null;
+  gridEl.addEventListener("click",e=>{ const d=e.target.closest(".cell"); if(!d)return; const i=+d.dataset.i; if(flagMode)toggleFlag(i); else reveal(i); });
+  gridEl.addEventListener("contextmenu",e=>{ e.preventDefault(); const d=e.target.closest(".cell"); if(d)toggleFlag(+d.dataset.i); });
+  gridEl.addEventListener("pointerdown",e=>{ if(e.button===0){ const d=e.target.closest(".cell"); if(!d)return; lpTimer=setTimeout(()=>{ toggleFlag(+d.dataset.i); lpTimer=null; },420); } });
+  window.addEventListener("pointerup",()=>{ if(lpTimer){clearTimeout(lpTimer);lpTimer=null;} });
+  window.addEventListener("pointercancel",()=>{ if(lpTimer){clearTimeout(lpTimer);lpTimer=null;} });
+
+  document.getElementById("restart").addEventListener("click",startGame);
+  document.getElementById("diff").addEventListener("change",startGame);
+  const ft=document.getElementById("flagToggle");
+  ft.addEventListener("click",()=>{ flagMode=!flagMode; ft.textContent="🚩 Flag: "+(flagMode?"on":"off"); });
+
+  startGame();
+})();
+</script>
+</body>
+</html>

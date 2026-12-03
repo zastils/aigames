@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Memory match — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;
+    touch-action:manipulation;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
+  select,button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;font-weight:700;}
+  button:active{background:#14241a;}
+  #status{display:flex;gap:16px;font-size:13px;}
+  #status b{color:#b8ffc0;font-variant-numeric:tabular-nums;}
+  #status #msg{color:#7CFC00;}
+  #grid{display:grid;gap:8px;width:min(92vw,520px);}
+  .card{aspect-ratio:1/1;perspective:600px;cursor:pointer;background:none;border:0;padding:0;}
+  .card .inner{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d;}
+  .card.up .inner{transform:rotateY(180deg);}
+  .card .face{position:absolute;inset:0;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    backface-visibility:hidden;font-size:clamp(20px,6vw,34px);}
+  .card .back{background:#1c3a1f;border:1px solid #14241a;color:#4f8a55;}
+  .card .back::after{content:"?";}
+  .card .front{background:#0c120d;border:1px solid #1c3a1f;transform:rotateY(180deg);}
+  .card.matched{opacity:.45;cursor:default;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:520px;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.5) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;
+    background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;
+    font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>MEMORY</h1>
+  <div id="bar">
+    <select id="size" aria-label="size">
+      <option value="12">12 cards (4×3)</option>
+      <option value="16" selected>16 cards (4×4)</option>
+      <option value="24">24 cards (6×4)</option>
+      <option value="36">36 cards (6×6)</option>
+    </select>
+    <button id="restart" type="button">New game</button>
+  </div>
+  <div id="status"><span>Moves <b id="moves">0</b></span><span>Pairs <b id="pairs">0</b>/<b id="total">0</b></span><span id="msg"></span></div>
+  <div id="grid" role="grid"></div>
+  <p id="hint">Flip two cards; match the pair. Find every pair! No time pressure.</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const SYMBOLS=["🐍","🟦","🔢","★","♠","♥","♦","♣","🚀","🌙","☀","⚡","❄","🔥","🍀","🎲","🎮","🏆","💎","🎯","🌈","🍎","🐱","🐶","🌸","🎵","⚙","🔑","📌","🧩","🪐","🦊"];
+  const gridEl=document.getElementById("grid");
+  const elMoves=document.getElementById("moves"),elPairs=document.getElementById("pairs"),elTotal=document.getElementById("total"),elMsg=document.getElementById("msg");
+
+  let cards,open,lock,moves,pairs,total;
+
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  function startGame(){
+    const n=parseInt(document.getElementById("size").value,10);
+    const pairsCount=n/2;
+    const syms=SYMBOLS.slice(0,pairsCount);
+    const deck=shuffle(syms.concat(syms));
+    cards=deck.map(s=>({sym:s,up:false,matched:false}));
+    open=[];lock=false;moves=0;pairs=0;total=pairsCount;elMsg.textContent="";
+    // grid columns
+    const cols = n===12?4 : n===16?4 : n===24?6 : 6;
+    gridEl.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+    render(); sync();
+  }
+
+  function sync(){ elMoves.textContent=moves; elPairs.textContent=pairs; elTotal.textContent=total; }
+
+  function flip(i){
+    if(lock)return; const c=cards[i]; if(c.up||c.matched)return;
+    c.up=true; render();
+    open.push(i);
+    if(open.length===2){
+      moves++; sync(); lock=true;
+      const [a,b]=open;
+      if(cards[a].sym===cards[b].sym){
+        cards[a].matched=true;cards[b].matched=true;pairs++;sync();lock=false;open=[];render();
+        if(pairs===total){ elMsg.textContent="✔ You got them all!"; }
+      } else {
+        setTimeout(()=>{cards[a].up=false;cards[b].up=false;open=[];lock=false;render();},750);
+      }
+    }
+  }
+
+  function render(){
+    gridEl.innerHTML="";
+    for(let i=0;i<cards.length;i++){
+      const c=cards[i],card=document.createElement("button");
+      card.className="card"+(c.up||c.matched?" up":"")+(c.matched?" matched":"");
+      card.type="button"; card.dataset.i=i; card.setAttribute("aria-label", (c.up||c.matched)?c.sym:"face down");
+      card.innerHTML=`<div class="inner"><div class="face back"></div><div class="face front">${c.sym}</div></div>`;
+      gridEl.appendChild(card);
+    }
+  }
+
+  gridEl.addEventListener("click",e=>{ const c=e.target.closest(".card"); if(c)flip(+c.dataset.i); });
+  document.getElementById("restart").addEventListener("click",startGame);
+  document.getElementById("size").addEventListener("change",startGame);
+
+  startGame();
+})();
+</script>
+</body>
+</html>

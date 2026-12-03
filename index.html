@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Arcade — pick a game</title>
+<style>
+  :root{ --bg:#0b0d12; --panel:#141822; --line:#2a3142; --text:#e7ecf3; --muted:#8b95a7; --accent:#5ad1ff; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; min-height:100%;}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%, #162033 0%, var(--bg) 55%);
+    color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:32px 18px; gap:8px;
+  }
+  header{text-align:center; margin-bottom:8px;}
+  h1{font-size:30px; margin:0; letter-spacing:3px; font-weight:800;}
+  h1 span{color:var(--accent);}
+  header p{color:var(--muted); margin:8px 0 0; font-size:14px;}
+  main{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; width:100%; max-width:880px; margin-top:22px;}
+  .card{
+    display:flex; flex-direction:column; gap:8px; text-decoration:none; color:inherit;
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px;
+    transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .card:hover, .card:focus-visible{ transform:translateY(-3px); border-color:var(--accent); background:#18202e; outline:none; }
+  .card:active{ transform:translateY(-1px); }
+  .ico{font-size:38px; line-height:1;}
+  .card h2{margin:4px 0 0; font-size:20px;}
+  .card p{margin:0; color:var(--muted); font-size:13px; line-height:1.5; flex:1;}
+  .play{margin-top:6px; color:var(--accent); font-weight:700; font-size:14px;}
+  footer{margin-top:26px; color:var(--muted); font-size:12px; text-align:center; line-height:1.7;}
+  footer b{color:var(--text);}
+/* ===== retro CRT skin ===== */
+body{font-family:"Courier New",ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.5px;}
+body::after{content:""; position:fixed; inset:0; z-index:9990; pointer-events:none;
+  background:repeating-linear-gradient(to bottom, rgba(0,0,0,.20) 0, rgba(0,0,0,.20) 1px, transparent 1px, transparent 3px),
+             radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);}
+h1,h2{text-shadow:0 0 3px currentColor, 0 0 9px rgba(124,252,0,.45);}
+h1 span,.play{color:#7CFC00;}
+</style>
+</head>
+<body>
+  <header>
+    <h1>ARC<span>ADE</span></h1>
+    <p>Pick a game. One click to play.</p>
+  </header>
+
+  <main>
+    <a class="card" href="tetris.html">
+      <span class="ico">🟦</span>
+      <h2>Tetris</h2>
+      <p>Stack falling blocks, clear lines. 7-bag randomizer, wall kicks, ghost piece, hold, levels.</p>
+      <span class="play">Play Tetris →</span>
+    </a>
+
+    <a class="card" href="snake.html">
+      <span class="ico">🐍</span>
+      <h2>Snake</h2>
+      <p>Eat, grow, don't crash. Speed ramps up. Keyboard, swipe, or on-screen pad.</p>
+      <span class="play">Play Snake →</span>
+    </a>
+
+    <a class="card" href="2048.html">
+      <span class="ico">🔢</span>
+      <h2>2048</h2>
+      <p>Slide &amp; merge tiles to reach 2048. Undo, swipe or arrow keys, saved best score.</p>
+      <span class="play">Play 2048 →</span>
+    </a>
+
+    <a class="card" href="breakout.html">
+      <span class="ico">🧱</span>
+      <h2>Breakout</h2>
+      <p>Paddle + ball, smash every brick. Mouse / drag / keyboard, levels, lives.</p>
+      <span class="play">Play Breakout →</span>
+    </a>
+
+    <a class="card" href="pong.html">
+      <span class="ico">🏓</span>
+      <h2>Pong</h2>
+      <p>The classic. Local 2-player, first to 11. Keyboard or two touch halves.</p>
+      <span class="play">Play Pong →</span>
+    </a>
+
+    <a class="card" href="invaders.html">
+      <span class="ico">👾</span>
+      <h2>Space Invaders</h2>
+      <p>Shoot the swarm before it reaches you. Waves, lives, score. Keyboard + touch.</p>
+      <span class="play">Play Space Invaders →</span>
+    </a>
+
+    <a class="card" href="flappy.html">
+      <span class="ico">🐤</span>
+      <h2>Flappy</h2>
+      <p>One button! Flap to thread the pipes. Single tap / Space, saved best.</p>
+      <span class="play">Play Flappy →</span>
+    </a>
+
+    <a class="card" href="minesweeper.html">
+      <span class="ico">💣</span>
+      <h2>Minesweeper</h2>
+      <p>No timer pressure. Clear every safe cell, flag mines. 3 difficulties. First click safe.</p>
+      <span class="play">Play Minesweeper →</span>
+    </a>
+
+    <a class="card" href="memory.html">
+      <span class="ico">🧠</span>
+      <h2>Memory match</h2>
+      <p>Flip two, find pairs. No speed pressure. Move counter, several sizes.</p>
+      <span class="play">Play Memory →</span>
+    </a>
+
+    <a class="card" href="asteroids.html">
+      <span class="ico">🚀</span>
+      <h2>Asteroids</h2>
+      <p>Rotate, thrust, shoot splitting rocks. Vector retro, screen-wrap, levels.</p>
+      <span class="play">Play Asteroids →</span>
+    </a>
+
+    <a class="card" href="sokoban.html">
+      <span class="ico">📦</span>
+      <h2>Sokoban</h2>
+      <p>Pure logic. Push every box onto a goal. Undo, levels, no timer.</p>
+      <span class="play">Play Sokoban →</span>
+    </a>
+
+    <a class="card" href="frogger.html">
+      <span class="ico">🐸</span>
+      <h2>Frogger</h2>
+      <p>Hop across traffic and ride logs to the top. Lives, timer, levels.</p>
+      <span class="play">Play Frogger →</span>
+    </a>
+
+    <a class="card" href="match3.html">
+      <span class="ico">💎</span>
+      <h2>Match-3</h2>
+      <p>Swap adjacent gems, clear 3+, chains multiply. Casual, any device.</p>
+      <span class="play">Play Match-3 →</span>
+    </a>
+
+    <a class="card" href="pacman.html">
+      <span class="ico">🟡</span>
+      <h2>Pac-Man</h2>
+      <p>Eat every pellet, dodge ghosts, grab power to eat them. Classic maze.</p>
+      <span class="play">Play Pac-Man →</span>
+    </a>
+
+    <a class="card" href="tron.html">
+      <span class="ico">🏍️</span>
+      <h2>Tron</h2>
+      <p>Light-cycles, local 2-player. Leave trails, don't crash. Last one moving wins.</p>
+      <span class="play">Play Tron →</span>
+    </a>
+
+    <a class="card" href="solitaire.html">
+      <span class="ico">🃏</span>
+      <h2>Solitaire</h2>
+      <p>Klondike. 7-pile tableau, stock + waste, 4 foundations. Undo + auto-complete. No timer.</p>
+      <span class="play">Play Solitaire →</span>
+    </a>
+
+    <a class="card" href="dk.html">
+      <span class="ico">🦍</span>
+      <h2>Donkey Kong</h2>
+      <p>Jumpman climbs platforms + ladders, dodges rolling barrels, rescues Pauline. Local classic.</p>
+      <span class="play">Play Donkey Kong →</span>
+    </a>
+  </main>
+
+  <footer>
+    <b>Single-file games</b> · no install · no internet needed · no GPU · keyboard + touch · works on any hardware<br>
+    Just open this page in any browser.
+  </footer>
+</body>
+</html>

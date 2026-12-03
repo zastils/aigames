@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Sokoban — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;
+    touch-action:none;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
+  button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-family:inherit;font-size:12px;font-weight:700;}
+  button:active{background:#14241a;}
+  #status{font-size:13px;}#status b{color:#b8ffc0;}
+  canvas{display:block;border:1px solid #1c3a1f;border-radius:8px;background:#0a0c11;image-rendering:pixelated;width:min(92vw,480px);height:auto;touch-action:none;}
+  #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(92vw,240px);}
+  #pad button{padding:13px 0;font-size:18px;}
+  #bUp{grid-column:2;grid-row:1;}#bLeft{grid-column:1;grid-row:2;}#bRight{grid-column:3;grid-row:2;}#bDown{grid-column:2;grid-row:2;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:520px;}
+  #hint kbd{background:#14241a;border:1px solid #1c3a1f;border-radius:4px;padding:1px 5px;font-size:10px;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.5) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
+    border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>SOKOBAN</h1>
+  <div id="bar">
+    <button id="prev" type="button">◀ Level</button>
+    <span id="status">Level <b id="lvl">1</b>/<b id="lvltotal">1</b> · Moves <b id="moves">0</b></span>
+    <button id="next" type="button">Level ▶</button>
+    <button id="undo" type="button">↶ Undo</button>
+    <button id="restart" type="button">↻ Restart</button>
+  </div>
+  <canvas id="cv" width="480" height="480" aria-label="Sokoban"></canvas>
+  <div id="pad" aria-label="touch controls"><button id="bUp" type="button">▲</button><button id="bLeft" type="button">◀</button><button id="bDown" type="button">▼</button><button id="bRight" type="button">▶</button></div>
+  <p id="hint"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd>/<kbd>WASD</kbd> move · push <b>boxes</b> onto goals · <kbd>U</kbd> undo · <kbd>R</kbd> restart · swipe / pad on touch.</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  // Sokoban notation: # wall, (space) floor, . goal, $ box, * box-on-goal, @ player, + player-on-goal
+  const LEVELS=[
+ [
+  "#####",
+  "#@$.#",
+  "#####"
+ ],
+ [
+  "######",
+  "#    #",
+  "# @$.#",
+  "#    #",
+  "######"
+ ],
+ [
+  "######",
+  "# .  #",
+  "# $  #",
+  "#  @ #",
+  "# $. #",
+  "######"
+ ],
+ [
+  "######",
+  "#    #",
+  "#$   #",
+  "#    #",
+  "#    #",
+  "#.$@ #",
+  "#.   #",
+  "######"
+ ],
+ [
+  "########",
+  "#    $.#",
+  "#$$ .  #",
+  "#.     #",
+  "#  @   #",
+  "########"
+ ],
+ [
+  "########",
+  "#.$    #",
+  "#  $ .@#",
+  "#      #",
+  "#      #",
+  "########"
+ ],
+ [
+  "######",
+  "#  @ #",
+  "# $. #",
+  "#    #",
+  "#. $ #",
+  "#    #",
+  "# .$ #",
+  "######"
+ ],
+ [
+  "########",
+  "#  @.  #",
+  "#.     #",
+  "#      #",
+  "#  $ $ #",
+  "#      #",
+  "########"
+ ],
+ [
+  "#######",
+  "#  .$ #",
+  "#     #",
+  "#    @#",
+  "#     #",
+  "#######"
+ ],
+ [
+  "#######",
+  "#  $. #",
+  "# . $ #",
+  "# $ . #",
+  "#@    #",
+  "#######"
+ ],
+ [
+  "########",
+  "#      #",
+  "#      #",
+  "#  @$ .#",
+  "#      #",
+  "#      #",
+  "########"
+ ],
+ [
+  "########",
+  "#      #",
+  "#      #",
+  "#  $   #",
+  "#@     #",
+  "#  .   #",
+  "########"
+ ],
+ [
+  "######",
+  "#@ . #",
+  "# $  #",
+  "# $ .#",
+  "######"
+ ],
+ [
+  "########",
+  "#      #",
+  "#      #",
+  "#   .$ #",
+  "#      #",
+  "# .  $ #",
+  "#@ .$  #",
+  "########"
+ ],
+ [
+  "########",
+  "#      #",
+  "#    .$#",
+  "#    $ #",
+  "#     .#",
+  "#      #",
+  "#  @   #",
+  "########"
+ ],
+ [
+  "#####",
+  "#   #",
+  "#   #",
+  "#   #",
+  "# @ #",
+  "#.$ #",
+  "#   #",
+  "#####"
+ ],
+ [
+  "#######",
+  "#.$ @ #",
+  "#. $  #",
+  "#.  $ #",
+  "#     #",
+  "#######"
+ ],
+ [
+  "#######",
+  "#     #",
+  "# .@$ #",
+  "#     #",
+  "#     #",
+  "#     #",
+  "#######"
+ ],
+ [
+  "#######",
+  "#    .#",
+  "# @ $ #",
+  "#    $#",
+  "#     #",
+  "# .   #",
+  "#######"
+ ],
+ [
+  "########",
+  "#  @   #",
+  "#      #",
+  "#      #",
+  "# .$   #",
+  "#   $  #",
+  "#   .  #",
+  "########"
+ ],
+ [
+  "######",
+  "#   .#",
+  "#    #",
+  "#  $ #",
+  "#.@$ #",
+  "######"
+ ],
+ [
+  "######",
+  "#    #",
+  "#  $ #",
+  "#   @#",
+  "# $  #",
+  "# .. #",
+  "######"
+ ],
+ [
+  "#######",
+  "#     #",
+  "# $   #",
+  "# .   #",
+  "#   . #",
+  "# $$ @#",
+  "#   . #",
+  "#######"
+ ],
+ [
+  "#######",
+  "#     #",
+  "#.   .#",
+  "#$ @  #",
+  "#     #",
+  "#   $ #",
+  "#     #",
+  "#######"
+ ],
+ [
+  "######",
+  "#@   #",
+  "#$$  #",
+  "# $ .#",
+  "#  . #",
+  "#.   #",
+  "######"
+ ],
+ [
+  "######",
+  "#.   #",
+  "# @$ #",
+  "# $. #",
+  "#    #",
+  "#    #",
+  "######"
+ ],
+ [
+  "######",
+  "#  @ #",
+  "#  .$#",
+  "#   .#",
+  "# $  #",
+  "#    #",
+  "######"
+ ],
+ [
+  "########",
+  "#      #",
+  "#@   $ #",
+  "#   .  #",
+  "########"
+ ],
+ [
+  "######",
+  "#  $.#",
+  "#    #",
+  "#    #",
+  "# @  #",
+  "# $ .#",
+  "#    #",
+  "######"
+ ],
+ [
+  "########",
+  "#     .#",
+  "# $ @  #",
+  "#     $#",
+  "# .    #",
+  "########"
+ ]
+];
+
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+  let W,H,cell,grid,player,boxes,goals,level,moves,snaps,msg;
+
+  function goalAt(x,y){ return goals.some(g=>g.x===x&&g.y===y); }
+  function boxAt(x,y){ return boxes.find(b=>b.x===x&&b.y===y); }
+  function isWall(x,y){ return x<0||y<0||x>=W||y>=H||grid[y][x]==='#'; }
+
+  function loadLevel(i){
+    level=i; const rows=LEVELS[i]; H=rows.length; W=Math.max(...rows.map(r=>r.length));
+    grid=[];boxes=[];goals=[];player={x:0,y:0};moves=0;snaps=[];msg="";
+    for(let y=0;y<H;y++){ grid.push([]); const row=rows[y];
+      for(let x=0;x<W;x++){ const ch=row[x]||' '; let t=' ';
+        if(ch==='#')t='#';
+        if(ch==='.'){t=' ';goals.push({x,y});}
+        if(ch==='$'){t=' ';boxes.push({x,y});}
+        if(ch==='*'){t=' ';goals.push({x,y});boxes.push({x,y});}
+        if(ch==='@'){t=' ';player={x,y};}
+        if(ch==='+'){t=' ';goals.push({x,y});player={x,y};}
+        grid[y].push(t);
+      }
+    }
+    cell=Math.min(cv.width/W, cv.height/H); sync(); render();
+  }
+  function sync(){ document.getElementById("lvl").textContent=level+1; document.getElementById("lvltotal").textContent=LEVELS.length; document.getElementById("moves").textContent=moves; }
+  function snapshot(){ snaps.push(JSON.stringify({player,boxes,moves})); }
+
+  function mv(dx,dy){
+    if(msg)return;
+    const nx=player.x+dx,ny=player.y+dy; if(isWall(nx,ny))return;
+    const b=boxAt(nx,ny);
+    if(b){ const bx=nx+dx,by=ny+dy; if(isWall(bx,by)||boxAt(bx,by))return; snapshot(); b.x=bx;b.y=by;player={x:nx,y:ny};moves++; }
+    else { snapshot(); player={x:nx,y:ny}; moves++; }
+    sync();render();checkWin();
+  }
+  function undo(){ const s=snaps.pop(); if(!s)return; const o=JSON.parse(s); player=o.player;boxes=o.boxes;moves=o.moves; msg=""; sync();render(); }
+
+  function checkWin(){
+    if(boxes.every(b=>goalAt(b.x,b.y))){
+      msg="SOLVED!"; render();
+      if(level<LEVELS.length-1){ setTimeout(()=>{ if(msg==="SOLVED!")loadLevel(level+1); },900); }
+    }
+  }
+
+  function render(){
+    ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,cv.width,cv.height);
+    const ox=(cv.width-W*cell)/2, oy=(cv.height-H*cell)/2;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const px=ox+x*cell, py=oy+y*cell;
+      if(grid[y][x]==='#'){ ctx.fillStyle="#2a3142";ctx.fillRect(px+1,py+1,cell-2,cell-2); ctx.fillStyle="#3a4252";ctx.fillRect(px+2,py+2,cell-4,cell*0.35); }
+      else { ctx.fillStyle="#0e1118";ctx.fillRect(px,py,cell,cell); }
+      if(goalAt(x,y)){ ctx.strokeStyle="#7CFC00";ctx.lineWidth=2;ctx.beginPath();ctx.arc(px+cell/2,py+cell/2,cell*0.18,0,Math.PI*2);ctx.stroke(); }
+    }
+    for(const b of boxes){ const on=goalAt(b.x,b.y); ctx.fillStyle=on?"#4ad66d":"#ff9f43"; const p=cell*0.16;
+      ctx.fillRect(ox+b.x*cell+p,oy+b.y*cell+p,cell-2*p,cell-2*p); ctx.strokeStyle="#0a0c11";ctx.lineWidth=2;ctx.strokeRect(ox+b.x*cell+p,oy+b.y*cell+p,cell-2*p,cell-2*p); }
+    const px=ox+player.x*cell+cell/2, py=oy+player.y*cell+cell/2; ctx.fillStyle="#b8ffc0";
+    ctx.beginPath();ctx.arc(px,py,cell*0.3,0,Math.PI*2);ctx.fill(); ctx.fillStyle="#0a0c11";ctx.beginPath();ctx.arc(px+cell*0.08,py,cell*0.09,0,Math.PI*2);ctx.fill();
+    if(msg){ ctx.fillStyle="#7CFC00";ctx.font="bold 22px monospace";ctx.textAlign="center";ctx.fillText(msg,cv.width/2,cv.height-12); }
+  }
+
+  const MAP={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+  window.addEventListener("keydown",e=>{
+    if(e.key.startsWith("Arrow"))e.preventDefault();
+    if(MAP[e.key]){e.preventDefault();mv(MAP[e.key][0],MAP[e.key][1]);}
+    if(e.key==="u"||e.key==="U")undo();
+    if(e.key==="r"||e.key==="R")loadLevel(level);
+  });
+  function press(el,dx,dy){ el.addEventListener("pointerdown",e=>{e.preventDefault();mv(dx,dy);}); }
+  press(document.getElementById("bUp"),0,-1); press(document.getElementById("bDown"),0,1); press(document.getElementById("bLeft"),-1,0); press(document.getElementById("bRight"),1,0);
+  document.getElementById("undo").addEventListener("click",undo);
+  document.getElementById("restart").addEventListener("click",()=>loadLevel(level));
+  document.getElementById("prev").addEventListener("click",()=>loadLevel((level-1+LEVELS.length)%LEVELS.length));
+  document.getElementById("next").addEventListener("click",()=>loadLevel((level+1)%LEVELS.length));
+  let sx=0,sy=0,sw=false;
+  cv.addEventListener("pointerdown",e=>{sw=true;sx=e.clientX;sy=e.clientY;});
+  cv.addEventListener("pointerup",e=>{ if(!sw)return;sw=false;const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.max(Math.abs(dx),Math.abs(dy))<24)return; if(Math.abs(dx)>Math.abs(dy))mv(dx>0?1:-1,0);else mv(0,dy>0?1:-1);});
+  document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+  loadLevel(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Flappy — one button, single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100%;padding:54px 10px 10px;gap:8px;
+    touch-action:none;overscroll-behavior:none;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #hud{display:flex;gap:18px;font-size:13px;}
+  #hud b{color:#b8ffc0;font-variant-numeric:tabular-nums;}
+  canvas{display:block;border:1px solid #1c3a1f;border-radius:8px;background:#0a0c11;image-rendering:pixelated;
+    width:min(92vw,420px);height:auto;aspect-ratio:3/4;touch-action:none;}
+  #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;}
+  #hint kbd{background:#14241a;border:1px solid #1c3a1f;border-radius:4px;padding:1px 5px;font-size:10px;}
+  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.20) 0,rgba(0,0,0,.20) 1px,transparent 1px,transparent 3px),
+               radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;
+    background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;
+    font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>FLAPPY</h1>
+  <div id="hud"><span>Score <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+  <canvas id="cv" width="360" height="480" aria-label="Flappy"></canvas>
+  <p id="hint">One button! <kbd>Space</kbd> / <kbd>↑</kbd> / tap to flap. Thread the gaps. <kbd>R</kbd> restart.</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const elScore=document.getElementById("score"),elBest=document.getElementById("best");
+  const BR=12, GRAV=1500, FLAP=-430, PIPE_W=58, GAP=150, SPEED=130, SPACING=210;
+  let bird,pipes,score,best,state,last=performance.now(),spawnTimer;
+  try{best=parseInt(localStorage.getItem("flappy.best")||"0",10)||0;}catch(e){best=0;}
+
+  function startGame(){ bird={x:80,y:H/2,vy:0}; pipes=[]; score=0; spawnTimer=0; state="ready"; sync(); }
+  function sync(){ elScore.textContent=score; elBest.textContent=best; }
+
+  function flap(){
+    if(state==="over"){ startGame(); return; }
+    if(state==="ready"){ state="playing"; }
+    bird.vy=FLAP;
+  }
+
+  function spawnPipe(){
+    const top=Math.random()*(H-GAP-120)+40;
+    pipes.push({x:W+10, top, passed:false});
+  }
+
+  function update(dt){
+    if(state==="ready"){ bird.y=H/2 + Math.sin(performance.now()/300)*6; return; }
+    if(state!=="playing")return;
+    bird.vy+=GRAV*dt; bird.y+=bird.vy*dt;
+    // pipes
+    spawnTimer+=dt; if(spawnTimer>=SPACING/SPEED){ spawnTimer=0; spawnPipe(); }
+    for(const p of pipes){
+      p.x-=SPEED*dt;
+      if(!p.passed && p.x+PIPE_W < bird.x-BR){ p.passed=true; score++; sync(); }
+      // collision
+      const inX = bird.x+BR>p.x && bird.x-BR<p.x+PIPE_W;
+      if(inX && (bird.y-BR<p.top || bird.y+BR>p.top+GAP)) die();
+    }
+    pipes=pipes.filter(p=>p.x+PIPE_W>-10);
+    // bounds
+    if(bird.y+BR>H || bird.y-BR<0) die();
+  }
+
+  function die(){ if(state!=="playing")return; state="over"; if(score>best){best=score;try{localStorage.setItem("flappy.best",String(best));}catch(e){}} sync(); }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,W,H);
+    // pipes
+    for(const p of pipes){
+      ctx.fillStyle="#4ad66d";
+      ctx.fillRect(p.x,0,PIPE_W,p.top);
+      ctx.fillRect(p.x,p.top+GAP,PIPE_W,H-(p.top+GAP));
+      ctx.fillStyle="#2f9e4f";
+      ctx.fillRect(p.x-3,p.top-14,PIPE_W+6,14);
+      ctx.fillRect(p.x-3,p.top+GAP,PIPE_W+6,14);
+    }
+    // ground
+    ctx.fillStyle="#14241a";ctx.fillRect(0,H-8,W,8);
+    // bird
+    ctx.save(); ctx.translate(bird.x,bird.y); const ang=Math.max(-0.5,Math.min(1.2,bird.vy/600)); ctx.rotate(ang);
+    ctx.fillStyle="#f5e642"; ctx.beginPath();ctx.arc(0,0,BR,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#ff9f43"; ctx.beginPath();ctx.moveTo(BR-2,0);ctx.lineTo(BR+6,-3);ctx.lineTo(BR+6,3);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#0a0c11"; ctx.beginPath();ctx.arc(4,-3,2.5,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    // score
+    ctx.fillStyle="#b8ffc0";ctx.font="28px monospace";ctx.textAlign="center";ctx.fillText(score,W/2,46);
+    if(state==="ready"){ ctx.font="14px monospace";ctx.fillText("tap / Space to flap",W/2,H/2+50); }
+    if(state==="over"){ ctx.fillStyle="#ef4d5a";ctx.font="22px monospace";ctx.fillText("GAME OVER - tap to restart",W/2,H/2); }
+  }
+
+  function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(frame);}
+
+  window.addEventListener("keydown",e=>{ if(e.key===" "||e.key==="ArrowUp"||e.key==="w"||e.key==="W"){e.preventDefault();flap();} if(e.key==="r"||e.key==="R")startGame(); });
+  cv.addEventListener("pointerdown",e=>{e.preventDefault();flap();});
+  document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+  startGame(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
