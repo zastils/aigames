@@ -50,6 +50,13 @@
   .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
     border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
   .menu-btn:active{background:#14241a;}
+  .win-overlay{position:absolute;inset:0;z-index:9997;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(5,7,5,.82);border-radius:10px;}
+  .win-overlay button{margin-bottom:12px;padding:10px 20px;font-size:15px;background:#7CFC00;color:#06220f;border:0;border-radius:8px;font-weight:800;cursor:pointer;font-family:inherit;}
+  .win-msg{font-size:clamp(26px,6vw,44px);font-weight:800;color:#7CFC00;letter-spacing:3px;margin-bottom:14px;text-shadow:0 0 6px #7CFC00,0 0 14px rgba(124,252,0,.5);text-align:center;}
+  .win-fan{position:relative;width:100%;max-width:520px;height:calc(var(--cw)*2.2);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;}
+  .win-fan .card{position:relative;margin:-2px;animation:winpop .4s ease-out backwards;}
+  @keyframes winpop{from{transform:scale(.3) rotate(0);opacity:0;}to{opacity:1;}}
   .card.dragging{opacity:.35;}
   .drag-ghost{position:fixed;top:0;left:0;pointer-events:none;z-index:9998;}
   .drag-ghost .card{position:absolute!important;left:0!important;margin-top:0!important;}
@@ -98,7 +105,7 @@
 
   function snapshot(){ undoStack.push(JSON.stringify({stock,waste,foundations,tableau,moves,score})); }
 
-  function startGame(){
+  function startGame(){ const _w=document.getElementById("win"); if(_w)_w.remove(); 
     const d=newDeck(); stock=[];waste=[];foundations=[[],[],[],[]];tableau=[[],[],[],[],[],[],[]];
     for(let col=0;col<7;col++){ for(let k=0;k<=col;k++){ const c=d.pop(); c.up=(k===col); tableau[col].push(c); } }
     stock=d; sel=null;moves=0;score=0;undoStack=[];over=false;msg=""; render();sync();
@@ -164,7 +171,18 @@
     sel=null;moves++;render();sync();
   }
 
-  function checkWin(){ if(foundations.every(f=>f.length===13)){over=true;msg="🎉 You won!";sync();} }
+  function checkWin(){ if(foundations.every(f=>f.length===13)){ over=true; msg="🎉 You won!"; sync(); showWin(); } }
+  function showWin(){
+    const all=[]; for(const f of foundations)for(const c of f)all.push(c);
+    for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]];}   // fan order shuffled
+    const w=document.createElement("div"); w.id="win"; w.className="win-overlay";
+    const msg=document.createElement("div"); msg.className="win-msg"; msg.textContent="YOU WIN! 🎉";
+    const fan=document.createElement("div"); fan.className="win-fan";
+    all.forEach((c,k)=>{ const el=cardEl(c,"faceup"); el.style.transform="rotate("+((Math.random()*44-22)).toFixed(1)+"deg)"; el.style.animationDelay=(k*0.01).toFixed(2)+"s"; fan.appendChild(el); });
+    const btn=document.createElement("button"); btn.textContent="New game"; btn.type="button"; btn.addEventListener("click",startGame);
+    w.appendChild(msg); w.appendChild(btn); w.appendChild(fan);
+    const board=document.getElementById("board"); const old=document.getElementById("win"); if(old)old.remove(); (board||document.body).appendChild(w);
+  }
 
   function autoComplete(){
     let moved=true,guard=0;
