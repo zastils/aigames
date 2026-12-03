@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="black" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#050705"/>
+  <rect width="512" height="512" fill="url(#scan)"/>
+  <!-- inner border -->
+  <rect x="24" y="24" width="464" height="464" fill="none" stroke="#1c3a1f" stroke-width="4"/>
+  <rect x="36" y="36" width="440" height="440" fill="none" stroke="#14241a" stroke-width="2"/>
+  <!-- title -->
+  <text x="256" y="150" text-anchor="middle" font-family="monospace" font-weight="bold"
+        font-size="72" letter-spacing="4" fill="#7CFC00">AIGames</text>
+  <!-- tagline -->
+  <text x="256" y="196" text-anchor="middle" font-family="monospace" font-size="20"
+        letter-spacing="3" fill="#4f8a55">SINGLE-FILE · RETRO · ANY DEVICE</text>
+  <!-- pixel game icons row -->
+  <g transform="translate(96,300)">
+    <rect width="28" height="28" fill="#4d7dff"/><rect x="28" y="0" width="28" height="28" fill="#f5e642"/>
+    <rect x="0" y="28" width="28" height="28" fill="#ef4d5a"/><rect x="28" y="28" width="28" height="28" fill="#4ad66d"/>
+  </g>
+  <text x="256" y="322" text-anchor="middle" font-family="monospace" font-size="44" fill="#b8ffc0">🐍</text>
+  <g transform="translate(300,300)" fill="#ef4d5a"><circle cx="28" cy="28" r="26" fill="#f5e642"/><rect x="0" y="20" width="56" height="36" rx="4" fill="#f5e642"/></g>
+  <text x="380" y="322" text-anchor="middle" font-family="monospace" font-size="44" fill="#4d7dff">👾</text>
+  <!-- scanline glow underline -->
+  <rect x="120" y="380" width="272" height="4" fill="#7CFC00"/>
+  <rect x="120" y="388" width="272" height="2" fill="#1c3a1f"/>
+</svg>
