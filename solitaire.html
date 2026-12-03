@@ -55,7 +55,6 @@
   .drag-ghost .card{position:absolute!important;left:0!important;margin-top:0!important;}
   
   .drop-hover{outline:2px solid #7CFC00;outline-offset:1px;border-radius:6px;}
-  .card[draggable="true"]{cursor:grab;}
 </style>
 </head>
 <body>
@@ -277,7 +276,6 @@
   }
   function makeGhost(cards){
     const g=document.createElement("div"); g.className="drag-ghost"; g.style.top="0"; g.style.left="0";
-    g.style.top="0"; g.style.left="0";
     cards.forEach((c,k)=>{ const cl=cardEl(c,"faceup"); cl.style.boxShadow="none"; cl.style.top="calc(var(--cw)*"+(k*0.42).toFixed(3)+")"; cl.style.zIndex=String(k+1); g.appendChild(cl); });   // stacked order; later on top
     const board=document.getElementById("board"); (board||document.body).appendChild(g); return g;
   }
