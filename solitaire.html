@@ -16,15 +16,15 @@
   button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-family:inherit;font-size:12px;font-weight:700;}
   button:active{background:#14241a;}button:disabled{opacity:.4;}
   #status{font-size:13px;}#status b{color:#b8ffc0;font-variant-numeric:tabular-nums;}#msg{color:#7CFC00;}
-  #board{--cw:clamp(34px,11vw,52px); width:100%; max-width:560px;}
-  #top{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;margin-bottom:10px;}
-  #foundations{display:flex;gap:6px;}
-  #tableau{display:flex;gap:6px;}
+  #board{--cw:clamp(42px,13vw,64px); width:100%; max-width:560px; margin-inline:auto;}
+  #top{display:grid;grid-template-columns:repeat(7,var(--cw));gap:6px;align-items:start;margin-bottom:10px;justify-content:center;}
+  #foundations{display:grid;grid-template-columns:repeat(4,var(--cw));gap:6px;grid-column:4/8;}
+  #tableau{display:grid;grid-template-columns:repeat(7,var(--cw));gap:6px;justify-content:center;}
   .pile{position:relative;width:var(--cw);min-height:calc(var(--cw)*1.4);}
   .card{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:6px;border:1px solid #c9c2b4;
     background:#f6f3ec;color:#161616;font-weight:700;display:flex;flex-direction:column;justify-content:space-between;
     padding:3px 4px;cursor:pointer;font-size:calc(var(--cw)*0.32);line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.35);}
-  .card .corner{display:flex;flex-direction:column;align-items:flex-start;font-size:calc(var(--cw)*0.30);z-index:1;}
+  .card .corner{display:flex;flex-direction:column;align-items:flex-start;font-size:calc(var(--cw)*0.30);font-weight:700;z-index:1;}
   .card .corner .sp{font-size:calc(var(--cw)*0.30);margin-top:1px;}
   .card .corner.tl{top:3px;left:4px;}
   .card .corner.br{align-self:flex-end;transform:rotate(180deg);}
@@ -32,12 +32,14 @@
   .card .mid.face{font-size:calc(var(--cw)*0.5);font-weight:800;}
   .card .mid.ace{font-size:calc(var(--cw)*0.66);}
   .card.red{color:#c0202f;} .card.black{color:#161616;}
-  /* ornate retro back */
-  .card.back{background:#1c2a6b;border-color:#e8e0c8;}
-  .card.back::after{content:"";position:absolute;inset:3px;border-radius:4px;
-    background:repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 2px, transparent 2px 5px),
-               repeating-linear-gradient(-45deg, rgba(255,255,255,.12) 0 2px, transparent 2px 5px);
-    border:1px solid rgba(255,255,255,.28);}
+  /* card back: dark checker (no white), blends with background, thin border */
+  .card.back{background-color:#1c2a6b;border:1px solid #5a7fd6;
+    background-image:
+      linear-gradient(45deg, #2a3f8a 25%, transparent 25%, transparent 75%, #2a3f8a 75%),
+      linear-gradient(45deg, #2a3f8a 25%, transparent 25%, transparent 75%, #2a3f8a 75%);
+    background-size:10px 10px; background-position:0 0,5px 5px;}
+  
+
   .card.sel{outline:2px solid #7CFC00;outline-offset:1px;box-shadow:0 0 8px rgba(124,252,0,.5);}
   .empty{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:5px;border:1px dashed #1c3a1f;background:#0a0c11;}
   /* stacked fan: absolute positioning, no flex/margin conflicts */
@@ -45,13 +47,13 @@
   .tcol{position:relative;}
   .tcol .card{position:absolute;left:0;margin-top:0;}
   #hint{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:560px;}
-  body::after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
-    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0,rgba(0,0,0,.16) 1px,transparent 1px,transparent 3px),
-               radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.5) 100%);}
   .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
     border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
   .menu-btn:active{background:#14241a;}
   .card.dragging{opacity:.35;}
+  .drag-ghost{position:fixed;top:0;left:0;pointer-events:none;z-index:9998;}
+  .drag-ghost .card{position:absolute!important;left:0!important;margin-top:0!important;}
+  
   .drop-hover{outline:2px solid #7CFC00;outline-offset:1px;border-radius:6px;}
   .card[draggable="true"]{cursor:grab;}
 </style>
@@ -68,7 +70,7 @@
   <div id="status"><span>Moves <b id="moves">0</b></span> · <span>Score <b id="score">0</b></span> · <span id="msg"></span></div>
   <div id="board">
     <div id="top">
-      <div id="stockwaste" style="display:flex;gap:6px;">
+      <div id="stockwaste" style="display:flex;gap:6px;grid-column:1/4;">
         <div id="stockArea" class="pile"></div>
         <div id="wasteArea" class="pile"></div>
       </div>
@@ -119,7 +121,9 @@
     const t=pile[pile.length-1]; return t.up && card.rank===t.rank-1 && color(card)!==color(t);
   }
   function canPlaceOnFoundation(card, fi){
-    const f=foundations[fi]; return card.suit===fi && f.length===card.rank-1;
+    const f=foundations[fi];
+    if(f.length===0) return card.rank===1;                       // any ace in any open slot
+    return card.suit===f[0].suit && card.rank===f.length+1;      // build up by the suit started in that slot
   }
 
   function trySelect(src,pile,index){
@@ -199,27 +203,27 @@
     elStock.style.cursor="pointer";
     // waste
     elWaste.innerHTML="";
-    if(waste.length){ const c=waste[waste.length-1]; const el=cardEl(c); el.dataset.src="waste"; el.dataset.pile="0"; el.dataset.index=(waste.length-1); el.draggable=true;
+    if(waste.length){ const c=waste[waste.length-1]; const el=cardEl(c); el.dataset.src="waste"; el.dataset.pile="0"; el.dataset.index=(waste.length-1);
       if(sel&&sel.src==="waste")el.classList.add("sel"); elWaste.appendChild(el); }
     else { const e=document.createElement("div"); e.className="empty"; elWaste.appendChild(e); }
     // foundations
     elFound.innerHTML="";
     for(let fi=0;fi<4;fi++){ const pile=document.createElement("div"); pile.className="pile"; pile.dataset.type="foundation"; pile.dataset.idx=fi;
       const f=foundations[fi];
-      if(f.length){ const el=cardEl(f[f.length-1]); el.dataset.src="foundation"; el.dataset.pile=fi; el.dataset.index=(f.length-1); el.draggable=true; if(sel&&sel.src==="foundation"&&sel.pile===fi)el.classList.add("sel"); pile.appendChild(el); }
-      else { const e=document.createElement("div"); e.className="empty"; e.textContent=SUITS[fi]; e.style.display="flex";e.style.alignItems="center";e.style.justifyContent="center";e.style.color="#1c3a1f"; pile.appendChild(e); }
+      if(f.length){ const el=cardEl(f[f.length-1]); el.dataset.src="foundation"; el.dataset.pile=fi; el.dataset.index=(f.length-1); if(sel&&sel.src==="foundation"&&sel.pile===fi)el.classList.add("sel"); pile.appendChild(el); }
+      else { const e=document.createElement("div"); e.className="empty"; e.style.display="flex";e.style.alignItems="center";e.style.justifyContent="center";pile.appendChild(e); }
       elFound.appendChild(pile); }
     // tableau
     elTab.innerHTML="";
     for(let p=0;p<7;p++){ const col=document.createElement("div"); col.className="tcol fan pile"; col.dataset.type="tableau"; col.dataset.idx=p;
       const pile=tableau[p];
-      const CH=1.4, FD=1.4/5, FU=0.34;        // card height; face-down peek = 1/5; face-up peek
+      const CH=1.4, FD=0.30, FU=0.42;   // card height; face-down peek; face-up peek (looser stacking)
       if(pile.length===0){ const e=document.createElement("div"); e.className="empty"; col.appendChild(e); col.style.height="calc(var(--cw)*"+CH+")"; }
       let top=0;
-      pile.forEach((c,i)=>{ const el=c.up?cardEl(c,"faceup"):backEl(); if(c.up){ el.dataset.src="tableau";el.dataset.pile=p;el.dataset.index=i; el.draggable=true; }
+      pile.forEach((c,i)=>{ const el=c.up?cardEl(c,"faceup"):backEl(); if(c.up){ el.dataset.src="tableau";el.dataset.pile=p;el.dataset.index=i; }
         if(sel&&sel.src==="tableau"&&sel.pile===p&&i>=sel.index)el.classList.add("sel");
         if(i===0){ top=0; } else { const prev=pile[i-1]; top += (prev.up?FU:FD); }   // overlap: next sits `peek` down (no full-height step)
-        el.style.top="calc(var(--cw)*"+top.toFixed(3)+")"; col.appendChild(el); });
+        el.style.top="calc(var(--cw)*"+top.toFixed(3)+")"; el.style.zIndex=String(i+1); col.appendChild(el); });   // stacked order; later on top
       if(pile.length){ col.style.height="calc(var(--cw)*"+(top+CH).toFixed(3)+")"; }
       elTab.appendChild(col); }
   }
@@ -258,11 +262,12 @@
     if(sel){sel=null;render();}
   });
 
-  // ---- drag and drop ----
-  let dragging=false, justDragged=false;
+  // ---- drag and drop (pointer-based; drags whole run) ----
+  let dragging=false, justDragged=false, ghost=null, downCard=null, downX=0, downY=0, activePointer=null, grabX=10, grabY=10;
   function clearHover(){ document.querySelectorAll(".drop-hover").forEach(el=>el.classList.remove("drop-hover")); }
-  function destFromEvent(e){
-    const pile=e.target.closest(".tcol,.pile"); if(!pile)return null;
+  function destFromPoint(x,y){
+    const el=document.elementFromPoint(x,y); if(!el)return null;
+    const pile=el.closest(".tcol,.pile"); if(!pile)return null;
     if(pile.dataset.type==="foundation")return {type:"foundation",idx:+pile.dataset.idx};
     if(pile.dataset.type==="tableau"||pile.classList.contains("tcol")){
       const raw=pile.dataset.idx!==undefined?pile.dataset.idx:pile.dataset.pile; const idx=parseInt(raw,10);
@@ -270,32 +275,53 @@
     }
     return null;
   }
+  function makeGhost(cards){
+    const g=document.createElement("div"); g.className="drag-ghost"; g.style.top="0"; g.style.left="0";
+    g.style.top="0"; g.style.left="0";
+    cards.forEach((c,k)=>{ const cl=cardEl(c,"faceup"); cl.style.boxShadow="none"; cl.style.top="calc(var(--cw)*"+(k*0.42).toFixed(3)+")"; cl.style.zIndex=String(k+1); g.appendChild(cl); });   // stacked order; later on top
+    const board=document.getElementById("board"); (board||document.body).appendChild(g); return g;
+  }
+  function moveGhost(x,y){ if(!ghost)return; ghost.style.transform="translate("+(x-ghost._gx)+"px,"+(y-ghost._gy)+"px)"; }
 
-  document.addEventListener("dragstart",e=>{
+  document.addEventListener("pointerdown",e=>{
     const card=e.target.closest(".card");
-    if(!card||!card.dataset.src||card.classList.contains("back")){ e.preventDefault(); return; }
+    if(!card||!card.dataset.src||card.classList.contains("back"))return;
     const src=card.dataset.src, p=+card.dataset.pile, idx=+card.dataset.index;
-    if(src==="tableau"&&!isMovableRun(p,idx)){ e.preventDefault(); return; }
-    dragging=true; sel={src,pile:p,index:idx};
-    if(e.dataTransfer){ e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain",src+":"+p+":"+idx);}catch(_){} }
-    card.classList.add("dragging");
+    if(src==="tableau"&&!isMovableRun(p,idx))return;
+    downCard={src,pile:p,index:idx}; downX=e.clientX; downY=e.clientY; activePointer=e.pointerId; grabX=e.offsetX||10; grabY=e.offsetY||10;
+    try{ card.setPointerCapture(e.pointerId); }catch(_){}
   });
-  document.addEventListener("dragover",e=>{
-    if(!sel)return; e.preventDefault(); if(e.dataTransfer)e.dataTransfer.dropEffect="move";
-    clearHover(); const t=e.target.closest(".tcol,.pile"); if(t)t.classList.add("drop-hover");
+
+  document.addEventListener("pointermove",e=>{
+    if(!downCard||e.pointerId!==activePointer)return;
+    const dx=e.clientX-downX, dy=e.clientY-downY;
+    if(!dragging && (Math.abs(dx)+Math.abs(dy) < 6))return;     // small threshold before drag starts
+    if(!dragging){
+      dragging=true; sel={src:downCard.src,pile:downCard.pile,index:downCard.index};
+      ghost=makeGhost(selectedCards());
+      // remember grab offset within card
+      ghost._gx=Math.max(4,Math.min(24,grabX)); ghost._gy=Math.max(4,Math.min(24,grabY));
+      document.querySelectorAll(".card").forEach(el=>el.classList.remove("sel"));
+    }
+    e.preventDefault();
+    moveGhost(e.clientX,e.clientY);
+    clearHover(); const hover=document.elementFromPoint(e.clientX,e.clientY); const t=hover&&hover.closest(".tcol,.pile"); if(t)t.classList.add("drop-hover");
   });
-  document.addEventListener("dragleave",e=>{ const t=e.target.closest(".tcol,.pile"); if(t)t.classList.remove("drop-hover"); });
-  document.addEventListener("drop",e=>{
-    e.preventDefault(); clearHover(); dragging=false;
-    if(!sel)return;
-    const dest=destFromEvent(e);
-    if(dest){
-      const sameSource = sel.src==="tableau" && dest.type==="tableau" && dest.idx===sel.pile;
-      if(!sameSource)doMove(dest);
-      else render();
-    } else render();
+
+  document.addEventListener("pointerup",e=>{
+    if(!downCard||e.pointerId!==activePointer){ clearHover(); return; }
+    const wasDragging=dragging;
+    if(wasDragging){
+      const dest=destFromPoint(e.clientX,e.clientY);
+      if(dest){
+        const sameSource = sel.src==="tableau" && dest.type==="tableau" && dest.idx===sel.pile;
+        if(!sameSource)doMove(dest); else render();
+      } else render();
+      justDragged=true; setTimeout(()=>{justDragged=false;},0);
+    }
+    dragging=false; clearHover(); if(ghost){ghost.remove();ghost=null;} downCard=null; activePointer=null;
   });
-  document.addEventListener("dragend",e=>{ dragging=false; clearHover(); document.querySelectorAll(".dragging").forEach(el=>el.classList.remove("dragging")); justDragged=true; setTimeout(()=>{justDragged=false;},0); });
+  document.addEventListener("pointercancel",e=>{ dragging=false; clearHover(); if(ghost){ghost.remove();ghost=null;} downCard=null; activePointer=null; });
 
   function isMovableRun(p,index){
     const t=tableau[p]; for(let i=index;i<t.length;i++){ if(!t[i].up)return false;

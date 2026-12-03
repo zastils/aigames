@@ -69,9 +69,6 @@
 :root{ --bg:#050705; --panel:#0c120d; --line:#1c3a1f; --text:#b8ffc0; --muted:#4f8a55; --accent:#7CFC00; }
 html,body{background:#050705;}
 body{font-family:"Courier New",ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.5px; padding-top:54px;}
-body::after{content:""; position:fixed; inset:0; z-index:9990; pointer-events:none;
-  background:repeating-linear-gradient(to bottom, rgba(0,0,0,.20) 0, rgba(0,0,0,.20) 1px, transparent 1px, transparent 3px),
-             radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);}
 h1,h2,.stat,.modal h3{text-shadow:0 0 3px currentColor, 0 0 9px rgba(124,252,0,.45);}
 canvas,#field,#board,#grid,.cell{image-rendering:pixelated;}
 button,kbd,.menu-btn{font-family:inherit; letter-spacing:.5px;}
