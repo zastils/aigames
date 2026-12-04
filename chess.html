@@ -12,7 +12,7 @@
     display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;touch-action:manipulation;user-select:none;}
   h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
   #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
-  button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
+  button,select{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
   button:active{background:#14241a;}
   #status{font-size:13px;}#status b{color:#b8ffc0;}#msg{color:#7CFC00;}
   #board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:min(92vw,480px);aspect-ratio:1/1;border:3px solid #1c3a1f;border-radius:6px;overflow:hidden;}
@@ -35,7 +35,7 @@
 <body>
   <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
   <h1>CHESS</h1>
-  <div id="bar"><button id="new" type="button">New game</button><button id="undo" type="button">↶ Undo</button><span id="status">Turn <b id="turn">White</b> · <span id="msg"></span></span></div>
+  <div id="bar"><select id="mode"><option value="2p" selected>Local 2-player</option><option value="cpu">vs CPU (you = White)</option></select><button id="new" type="button">New game</button><button id="undo" type="button">↶ Undo</button><span id="status">Turn <b id="turn">White</b> · <span id="msg"></span></span></div>
   <div id="board" role="grid"></div>
   <p id="hint">Local 2-player. Click a piece, click a destination. Legal moves highlighted. <b>Checkmate / stalemate</b>; castling, en passant, promotion (auto-queen).</p>
 <noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
@@ -44,10 +44,10 @@
 (function(){
   // standard Unicode white-piece glyphs U+2654..U+2659 (also used for black, colored); never U+265A..U+265F
   const WHITE={k:"\u2654",q:"\u2655",r:"\u2656",b:"\u2657",n:"\u2658",p:"\u2659"};
-  let board, turn, sel, legal, ep, castling, history, over, lastMove;
+  let board, turn, sel, legal, ep, castling, history, over, lastMove, cpu=false;
 
   function startBoard(){ board=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]; }
-  function startGame(){ startBoard(); turn="w"; sel=null; legal=[]; ep=null; castling={wK:1,wQ:1,bK:1,bQ:1}; history=[]; over=false; lastMove=null; render(); sync(); }
+  function startGame(){ cpu=(document.getElementById("mode").value==="cpu"); startBoard(); turn="w"; sel=null; legal=[]; ep=null; castling={wK:1,wQ:1,bK:1,bQ:1}; history=[]; over=false; lastMove=null; render(); sync(); }
   function colorOf(p){ return p==="."?null : (p===p.toUpperCase()?"w":"b"); }
   function sym(p){ if(p===".")return ""; const t=p.toLowerCase();
     // order king, queen, rook, bishop, knight, pawn -> U+1FA0F..U+1FA14
@@ -101,10 +101,28 @@
   function legalMoves(b,x,y,epTarget,cast){const color=colorOf(b[y][x]);if(!color)return[];return pseudo(b,x,y,epTarget,cast).filter(m=>!inCheck(applyMove(b,m,epTarget,cast).board,color));}
   function anyLegal(b,color,epTarget,cast){for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(colorOf(b[y][x])===color&&legalMoves(b,x,y,epTarget,cast).length)return true;return false;}
 
-  function makeMove(m){history.push(JSON.stringify({board,turn,ep,castling,lastMove}));const r=applyMove(board,m,ep,castling);board=r.board;ep=r.ep;castling=r.castling;lastMove={from:[m.x,m.y],to:[m.nx,m.ny]};turn=turn==="w"?"b":"w";sel=null;legal=[];render();updateStatus();sync();}
+  function makeMove(m){history.push(JSON.stringify({board,turn,ep,castling,lastMove}));const r=applyMove(board,m,ep,castling);board=r.board;ep=r.ep;castling=r.castling;lastMove={from:[m.x,m.y],to:[m.nx,m.ny]};turn=turn==="w"?"b":"w";sel=null;legal=[];render();updateStatus();sync();
+    if(cpu && turn==="b" && !over) setTimeout(cpuMove, 260); }
   function updateStatus(){const check=inCheck(board,turn),can=anyLegal(board,turn,ep,castling),msg=document.getElementById("msg");
     if(!can){over=true;msg.textContent=check?("Checkmate! "+(turn==="w"?"Black":"White")+" wins"):"Stalemate — draw";}else{over=false;msg.textContent=check?((turn==="w"?"White":"Black")+" in check"):"";}}
   function sync(){document.getElementById("turn").textContent=turn==="w"?"White":"Black";}
+
+  function cpuMove(){
+    if(!cpu||turn!=="b"||over)return;
+    const all=[];
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(colorOf(board[y][x])==="b")for(const m of legalMoves(board,x,y,ep,castling))all.push(m);
+    if(!all.length)return;
+    const val={p:1,n:3,b:3,r:5,q:9,k:100};
+    function score(m){ const r=applyMove(board,m,ep,castling); let s=0;
+      const captured=board[m.ny][m.nx]; if(captured!==".")s+=(val[captured.toLowerCase()]||0)*10;
+      if(m.ep)s+=10; if(m.promo)s+=9; if(m.castle)s+=1;
+      if(inCheck(r.board,"w"))s+=5;                                   // give check
+      if(inCheck(r.board,"b"))s-=50;                                  // don't move into check (shouldn't happen)
+      // avoid hanging: reward not captured-by-pawn trivially
+      s+=Math.random(); return s; }
+    all.sort((a,b)=>score(b)-score(a));
+    makeMove(all[0]);
+  }
   function undo(){const h=history.pop();if(!h)return;const o=JSON.parse(h);board=o.board;turn=o.turn;ep=o.ep;castling=o.castling;lastMove=o.lastMove;sel=null;legal=[];over=false;render();updateStatus();sync();}
 
   const boardEl=document.getElementById("board");
@@ -121,6 +139,7 @@
     if(sel){const m=legal.find(m=>m.nx===x&&m.ny===y);if(m){makeMove(m);return;}}
     if(board[y][x]!=="."&&colorOf(board[y][x])===turn){sel=[x,y];legal=legalMoves(board,x,y,ep,castling);}else{sel=null;legal=[];}render();});
   document.getElementById("new").addEventListener("click",startGame);
+  document.getElementById("mode").addEventListener("change",startGame);
   document.getElementById("undo").addEventListener("click",undo);
   startGame();
 })();
