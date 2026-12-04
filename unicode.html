@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>All Unicode — big</title>
+<style>
+  *{box-sizing:border-box;} html,body{margin:0;}
+  body{background:#050705;color:#e7ecf3;font-family:sans-serif;padding:20px;}
+  h1{color:#7CFC00;font-size:18px;letter-spacing:2px;}
+  #info{color:#4f8a55;font-size:12px;margin:6px 0 12px;}
+  input{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px;font-family:monospace;width:160px;}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:14px;}
+  .ch{background:#0c120d;border:1px solid #1c3a1f;border-radius:8px;padding:8px;text-align:center;overflow:hidden;}
+  .ch .g{font-size:40px;line-height:1.2;color:#fff;display:block;word-break:break-all;}
+  .ch .u{font-size:9px;color:#4f8a55;font-family:monospace;display:block;margin-top:4px;}
+  .menu-btn{position:fixed;top:10px;right:10px;z-index:9999;background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;text-decoration:none;font-family:monospace;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html">☰ MENU</a>
+  <h1>ALL UNICODE — BIG</h1>
+  <div id="info">Showing U+1FA0F–U+1FA14.</div>
+  <input id="q" placeholder="filter hex e.g. 2654 or name" >
+  <div id="grid"></div>
+<script>
+"use strict";
+(function(){
+  const grid=document.getElementById("grid"), info=document.getElementById("info"), q=document.getElementById("q");
+  // named Unicode ranges that are relevant + a quick render of ALL assigned scalar values
+  function render(filter){
+    filter=(filter||"").trim().toLowerCase(); grid.innerHTML=""; let shown=0, total=0; const frag=document.createDocumentFragment();
+    for(let cp=0;cp<=0x10FFFF;cp++){
+      if(cp>=0xD800&&cp<=0xDFFF)continue;             // surrogates
+      let ch; try{ ch=String.fromCodePoint(cp); }catch(e){ continue; }
+      const hex="U+"+cp.toString(16).toUpperCase().padStart(4,"0");
+      total++;
+      const isChess = (cp>=0x1FA0F&&cp<=0x1FA14);   // build exactly U+1FA0F..U+1FA14
+      if(!isChess) continue;                                   // chess pieces only
+      if(filter && !(hex.toLowerCase().includes(filter) || ch===filter)) continue;
+      const cell=document.createElement("div"); cell.className="ch";
+      const g=document.createElement("span"); g.className="g"; g.textContent=ch;
+      const u=document.createElement("span"); u.className="u"; u.textContent=hex;
+      cell.appendChild(g); cell.appendChild(u); frag.appendChild(cell); shown++;
+      if(shown>=4000)break;                           // cap DOM for performance
+    }
+    grid.appendChild(frag);
+    info.textContent = filter ? (shown+" shown matching '"+filter+"'") : ("showing "+shown+" large glyphs (capped 4000 for performance)");
+  }
+  let t; q.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>render(q.value),150);});
+  render("");
+})();
+</script>
+</body>
+</html>
