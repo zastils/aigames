@@ -37,10 +37,11 @@
   const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
   const elScore=document.getElementById("score"),elBest=document.getElementById("best");
   const BR=12, GRAV=1500, FLAP=-430, PIPE_W=58, GAP=150, SPEED=130, SPACING=210;
-  let bird,pipes,score,best,state,last=performance.now(),spawnTimer;
+  let bird,pipes,score,best,state,last=performance.now(),spawnTimer; let clouds=[],_overBtn=null; const SKY="#0a2a4a", SKYHI="#123a63";
   try{best=parseInt(localStorage.getItem("flappy.best")||"0",10)||0;}catch(e){best=0;}
 
-  function startGame(){ bird={x:80,y:H/2,vy:0}; pipes=[]; score=0; spawnTimer=0; state="ready"; sync(); }
+  function startGame(){ bird={x:80,y:H/2,vy:0}; pipes=[]; score=0; spawnTimer=0; state="ready"; buildClouds(); sync(); }
+  function buildClouds(){ clouds=[]; for(let i=0;i<6;i++)clouds.push({x:Math.random()*W,y:20+Math.random()*(H*0.45),s:0.6+Math.random()*0.9,vx:8+Math.random()*14}); }
   function sync(){ elScore.textContent=score; elBest.textContent=best; }
 
   function flap(){
@@ -55,6 +56,8 @@
   }
 
   function update(dt){
+    // clouds drift (even on ready); slower than pipes
+    for(const c of clouds){ c.x-=c.vx*dt*0.5; if(c.x < -80*c.s)c.x=W+40*c.s; }
     if(state==="ready"){ bird.y=H/2 + Math.sin(performance.now()/300)*6; return; }
     if(state!=="playing")return;
     bird.vy+=GRAV*dt; bird.y+=bird.vy*dt;
@@ -75,7 +78,17 @@
   function die(){ if(state!=="playing")return; state="over"; if(score>best){best=score;try{localStorage.setItem("flappy.best",String(best));}catch(e){}} sync(); }
 
   function render(){
-    ctx.clearRect(0,0,W,H);ctx.fillStyle="#0a0c11";ctx.fillRect(0,0,W,H);
+    ctx.clearRect(0,0,W,H);
+    // sky
+    const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,SKYHI); g.addColorStop(1,SKY); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    // sun
+    ctx.fillStyle="rgba(245,230,66,.9)"; ctx.beginPath();ctx.arc(W-58,52,24,0,Math.PI*2);ctx.fill(); ctx.fillStyle="rgba(245,230,66,.18)";ctx.beginPath();ctx.arc(W-58,52,34,0,Math.PI*2);ctx.fill();
+    // far birds
+    ctx.strokeStyle="rgba(124,252,0,.45)";ctx.lineWidth=1; for(const bx of [W*0.25,W*0.45,W*0.62]){ ctx.beginPath();ctx.moveTo(bx-4,30);ctx.lineTo(bx,33);ctx.lineTo(bx+4,30);ctx.stroke(); }
+    // clouds
+    for(const c of clouds)drawCloud(c.x,c.y,c.s);
+    // hills
+    ctx.fillStyle="#143a24"; ctx.beginPath();ctx.moveTo(0,H-8); for(let x=0;x<=W;x+=20)ctx.lineTo(x, H-8-(Math.sin(x*0.03)*14+18)); ctx.lineTo(W,H-8);ctx.closePath();ctx.fill();
     // pipes
     for(const p of pipes){
       ctx.fillStyle="#4ad66d";
@@ -96,13 +109,26 @@
     // score
     ctx.fillStyle="#b8ffc0";ctx.font="28px monospace";ctx.textAlign="center";ctx.fillText(score,W/2,46);
     if(state==="ready"){ ctx.font="14px monospace";ctx.fillText("tap / Space to flap",W/2,H/2+50); }
-    if(state==="over"){ ctx.fillStyle="#ef4d5a";ctx.font="22px monospace";ctx.fillText("GAME OVER - tap to restart",W/2,H/2); }
+    if(state==="over"){
+      ctx.fillStyle="rgba(5,7,5,.82)";ctx.fillRect(0,0,W,H);ctx.textAlign="center";
+      ctx.fillStyle="#ef4d5a";ctx.font="bold 30px monospace";ctx.fillText("GAME OVER",W/2,H/2-40);
+      ctx.fillStyle="#b8ffc0";ctx.font="16px monospace";ctx.fillText("Score "+score+"  ·  Best "+best,W/2,H/2-4);
+      const bw=150,bh=34,bx=(W-bw)/2,by=H/2+18; _overBtn={x:bx,y:by,w:bw,h:bh};
+      ctx.fillStyle="#7CFC00";roundRect(ctx,bx,by,bw,bh,7);ctx.fillStyle="#06220f";ctx.font="bold 15px monospace";ctx.fillText("RESTART",W/2,by+22);
+    }
   }
 
+  function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fill();}
+  function drawCloud(x,y,sc){
+    ctx.fillStyle="rgba(220,235,245,.85)";
+    ctx.beginPath();ctx.arc(x,y,10*sc,0,Math.PI*2);ctx.arc(x+12*sc,y-3*sc,13*sc,0,Math.PI*2);ctx.arc(x+24*sc,y,11*sc,0,Math.PI*2);ctx.arc(x+12*sc,y+4*sc,11*sc,0,Math.PI*2);ctx.fill();
+  }
   function frame(t){const dt=Math.min(0.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(frame);}
 
   window.addEventListener("keydown",e=>{ if(e.key===" "||e.key==="ArrowUp"||e.key==="w"||e.key==="W"){e.preventDefault();flap();} if(e.key==="r"||e.key==="R")startGame(); });
-  cv.addEventListener("pointerdown",e=>{e.preventDefault();flap();});
+  cv.addEventListener("pointerdown",e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*W, py=(e.clientY-r.top)/r.height*H;
+    if(state==="over" && _overBtn && px>=_overBtn.x&&px<=_overBtn.x+_overBtn.w&&py>=_overBtn.y&&py<=_overBtn.y+_overBtn.h){ startGame(); return; }
+    flap(); });
   document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
 
   startGame(); requestAnimationFrame(frame);

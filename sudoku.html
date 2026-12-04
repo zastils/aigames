@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<title>Sudoku — single file retro</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:#050705;color:#b8ffc0;font-family:"Courier New",ui-monospace,monospace;letter-spacing:.5px;
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:54px 10px 10px;gap:10px;touch-action:manipulation;user-select:none;}
+  h1{font-size:18px;margin:4px 0;letter-spacing:2px;color:#7CFC00;text-shadow:0 0 3px currentColor,0 0 9px rgba(124,252,0,.45);}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
+  select,button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-family:inherit;font-size:12px;font-weight:700;}
+  button:active{background:#14241a;}button:disabled{opacity:.4;}
+  #status{font-size:13px;}#status b{color:#b8ffc0;}#msg{color:#7CFC00;}
+  #board{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;background:#1c3a1f;border:3px solid #1c3a1f;border-radius:6px;width:min(92vw,432px);aspect-ratio:1/1;}
+  .cell{background:#0a0c11;color:#b8ffc0;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,4.2vw,22px);cursor:pointer;position:relative;}
+  .cell.given{color:#7CFC00;background:#0e1410;}
+  .cell.user{color:#5ad1ff;}
+  .cell.sel{background:#16241a;outline:2px solid #7CFC00;outline-offset:-2px;z-index:1;}
+  .cell.peer{background:#0f1410;}
+  .cell.same{background:#1a2a1f;}
+  .cell.conflict{color:#ef4d5a!important;background:#3a1414;}
+  .cell.br{border-right:3px solid #1c3a1f;} .cell.bb{border-bottom:3px solid #1c3a1f;}
+  #pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;width:min(92vw,432px);}
+  #pad button{padding:12px 0;font-size:16px;background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;}
+  #pad .wide{grid-column:span 3;font-size:13px;}
+  #howto{color:#4f8a55;font-size:11px;text-align:center;line-height:1.6;max-width:432px;}
+  .menu-btn{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;background:#0c120d;color:#7CFC00;
+    border:1px solid #1c3a1f;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:1px;box-shadow:0 0 10px rgba(124,252,0,.25);font-family:inherit;}
+  .menu-btn:active{background:#14241a;}
+</style>
+</head>
+<body>
+  <a class="menu-btn" href="index.html" aria-label="Back to menu">☰ MENU</a>
+  <h1>SUDOKU</h1>
+  <div id="bar">
+    <select id="diff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+    <button id="new" type="button">New game</button>
+    <button id="undo" type="button">↶ Undo</button>
+    <button id="hint" type="button">Hint (<span id="hintCount">5</span>)</button>
+    <button id="check" type="button">Check</button>
+  </div>
+  <div id="status"><span>Mistakes <b id="mistakes">0</b></span> · <span id="msg"></span></div>
+  <div id="board" role="grid"></div>
+  <div id="pad"></div>
+  <p id="howto">Pick a cell, enter 1–9. Fill so each row, column &amp; 3×3 box has 1–9. Highlights show conflicts. <kbd>Backspace</kbd> clears · <kbd>U</kbd> undo.</p>
+<noscript>Needs JavaScript. No internet, install, or special hardware.</noscript>
+<script>
+"use strict";
+(function(){
+  const boardEl=document.getElementById("board"), padEl=document.getElementById("pad");
+  const elMistakes=document.getElementById("mistakes"), elMsg=document.getElementById("msg");
+  let puzzle, solved, grid, given, sel, undoStack, mistakes, over, hintsLeft;
+
+  // ---------- solver ----------
+  function valid(g,x,y,v){
+    for(let i=0;i<9;i++){ if(g[y][i]===v||g[i][x]===v)return false; }
+    const bx=(x/3|0)*3, by=(y/3|0)*3;
+    for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++) if(g[by+dy][bx+dx]===v)return false;
+    return true;
+  }
+  function shuffled(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  function fillRandom(g){
+    for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+      if(g[y][x]!==0)continue;
+      for(const v of shuffled([1,2,3,4,5,6,7,8,9])){ if(valid(g,x,y,v)){ g[y][x]=v; if(fillRandom(g))return true; g[y][x]=0; } }
+      return false;
+    }
+    return true;
+  }
+// iterative counting to respect limit
+  function uniqueSolution(g){
+    const work=g.map(r=>r.slice()); let count=0;
+    function rec(){
+      if(count>=2)return;
+      for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+        if(work[y][x]!==0)continue;
+        for(let v=1;v<=9;v++){ if(valid(work,x,y,v)){ work[y][x]=v; rec(); work[y][x]=0; if(count>=2)return; } }
+        return;
+      }
+      count++;
+    }
+    rec(); return count===1;
+  }
+
+  // ---------- generation ----------
+  function generate(diff){
+    const solved=Array.from({length:9},()=>Array(9).fill(0)); fillRandom(solved);
+    const p=solved.map(r=>r.slice());
+    const target = diff==='easy'?40 : diff==='hard'?26 : 33;   // clues to keep
+    let remaining=81;
+    const order=shuffled(Array.from({length:81},(_,i)=>i));
+    for(const idx of order){ if(remaining<=target)break; const x=idx%9,y=(idx/9|0); const v=p[y][x]; if(v===0)continue;
+      p[y][x]=0; if(uniqueSolution(p))remaining--; else p[y][x]=v; }
+    return {puzzle:p, solved};
+  }
+
+  // ---------- game ----------
+  function snapshot(){ undoStack.push(JSON.stringify(grid)); }
+  function startGame(){
+    const diff=document.getElementById("diff").value; const g=generate(diff);
+    puzzle=g.puzzle; solved=g.solved; grid=puzzle.map(r=>r.slice()); given=puzzle.map(r=>r.map(v=>v!==0));
+    sel=null; undoStack=[]; mistakes=0; over=false; hintsLeft=(diff==="easy"?10:diff==="hard"?3:5); elMsg.textContent=""; render(); sync();
+  }
+  function sync(){ elMistakes.textContent=mistakes; const h=document.getElementById("hintCount"); if(h)h.textContent=hintsLeft; const hb=document.getElementById("hint"); if(hb)hb.disabled=hintsLeft<=0; }
+
+  function setCell(x,y,v){
+    if(over||!sel||given[sel.y][sel.x])return; const {x:sx,y:sy}=sel;
+    if(grid[sy][sx]===v)return; snapshot();
+    grid[sy][sx]=v;
+    if(v!==0 && v!==solved[sy][sx])mistakes++;   // count wrong entries
+    render(); checkWin(); sync();
+  }
+  function clearCell(){ if(!sel||given[sel.y][sel.x])return; if(grid[sel.y][sel.x]!==0){snapshot();grid[sel.y][sel.x]=0;render();sync();} }
+
+  function conflicts(x,y,v){ // v already in grid at (x,y); check duplicates
+    if(v===0)return false;
+    for(let i=0;i<9;i++){ if(i!==x&&grid[y][i]===v)return true; if(i!==y&&grid[i][x]===v)return true; }
+    const bx=(x/3|0)*3,by=(y/3|0)*3;
+    for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){ if((by+dy!==y||bx+dx!==x)&&grid[by+dy][bx+dx]===v)return true; }
+    return false;
+  }
+
+  function checkWin(){
+    for(let y=0;y<9;y++)for(let x=0;x<9;x++){ if(grid[y][x]!==solved[y][x])return; }
+    over=true; elMsg.textContent="🎉 Solved!"; 
+  }
+  function undo(){ const s=undoStack.pop(); if(!s)return; grid=JSON.parse(s); render(); sync(); }
+  function hint(){ // reveal a correct value in an empty cell (limited)
+    if(over||hintsLeft<=0)return; const empty=[]; for(let y=0;y<9;y++)for(let x=0;x<9;x++)if(grid[y][x]!==solved[y][x]&&!given[y][x])empty.push([x,y]);
+    if(!empty.length)return; snapshot(); const [x,y]=empty[Math.floor(Math.random()*empty.length)]; grid[y][x]=solved[y][x]; hintsLeft--; render(); checkWin(); sync();
+  }
+
+  // ---------- render ----------
+  function render(){
+    boardEl.innerHTML="";
+    const sx=sel?sel.x:-1, sy=sel?sel.y:-1, sv=sel?grid[sy][sx]:0;
+    for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+      const v=grid[y][x]; const d=document.createElement("div"); d.className="cell";
+      if(given[y][x])d.classList.add("given"); else if(v!==0)d.classList.add("user");
+      if(x===sx&&y===sy)d.classList.add("sel");
+      if(sel&&(x===sx||y===sy||((x/3|0)===(sx/3|0)&&(y/3|0)===(sy/3|0))))d.classList.add("peer");
+      if(sel&&v!==0&&v===sv&&(x!==sx||y!==sy))d.classList.add("same");
+      if(v!==0&&conflicts(x,y,v))d.classList.add("conflict");
+      if(x%3===2&&x!==8)d.classList.add("br"); if(y%3===2&&y!==8)d.classList.add("bb");
+      d.textContent=v===0?"":v; d.dataset.x=x; d.dataset.y=y; boardEl.appendChild(d);
+    }
+  }
+
+  // ---------- input ----------
+  boardEl.addEventListener("click",e=>{ const c=e.target.closest(".cell"); if(!c)return; sel={x:+c.dataset.x,y:+c.dataset.y}; render(); });
+  function buildPad(){
+    for(let v=1;v<=9;v++){ const b=document.createElement("button"); b.textContent=v; b.addEventListener("click",()=>setCell(sel?sel.x:0,sel?sel.y:0,v)); padEl.appendChild(b); }
+    const er=document.createElement("button"); er.className="wide"; er.textContent="Erase"; er.addEventListener("click",clearCell); padEl.appendChild(er);
+  }
+  window.addEventListener("keydown",e=>{
+    if(e.key>="1"&&e.key<="9"){setCell(sel?sel.x:0,sel?sel.y:0,+e.key);}
+    if(e.key==="Backspace"||e.key==="Delete"||e.key==="0"){e.preventDefault();clearCell();}
+    if(e.key==="u"||e.key==="U")undo();
+    if(sel){ // arrow move
+      const {x,y}=sel; let nx=x,ny=y;
+      if(e.key==="ArrowLeft")nx=Math.max(0,x-1); if(e.key==="ArrowRight")nx=Math.min(8,x+1);
+      if(e.key==="ArrowUp")ny=Math.max(0,y-1); if(e.key==="ArrowDown")ny=Math.min(8,y+1);
+      if(nx!==x||ny!==y){e.preventDefault();sel={x:nx,y:ny};render();}
+    }
+  });
+  document.getElementById("new").addEventListener("click",startGame);
+  document.getElementById("diff").addEventListener("change",startGame);
+  document.getElementById("undo").addEventListener("click",undo);
+  document.getElementById("hint").addEventListener("click",hint);
+  document.getElementById("check").addEventListener("click",()=>{ render(); elMsg.textContent = countFilled()===81?(over?"🎉 Solved!":"check conflicts highlighted"):"not full yet"; });
+  function countFilled(){ let n=0; for(let y=0;y<9;y++)for(let x=0;x<9;x++)if(grid[y][x]!==0)n++; return n; }
+
+  buildPad(); startGame();
+})();
+</script>
+</body>
+</html>

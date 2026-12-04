@@ -36,6 +36,15 @@
 body{font-family:"Courier New",ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.5px;}
 h1,h2{text-shadow:0 0 3px currentColor, 0 0 9px rgba(124,252,0,.45);}
 h1 span,.play{color:#7CFC00;}
+  .viewbar{position:fixed;top:14px;right:14px;z-index:50;margin:0;}
+  .viewbar button{background:#0c120d;color:#7CFC00;border:1px solid #1c3a1f;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+  main.list{display:flex;flex-direction:column;gap:6px;}
+  main.list .card{flex-direction:row;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;}
+  main.list .card:hover{transform:none;}
+  main.list .ico{font-size:22px;}
+  main.list .card h2{margin:0;font-size:15px;}
+  main.list .card p{display:none;}
+  main.list .play{margin:0 0 0 auto;font-size:13px;}
 </style>
 </head>
 <body>
@@ -44,21 +53,14 @@ h1 span,.play{color:#7CFC00;}
     <p>Pick a game. One click to play.</p>
   </header>
 
-  <main>
-    <a class="card" href="tetris.html">
-      <span class="ico">🟦</span>
-      <h2>Tetris</h2>
-      <p>Stack falling blocks, clear lines. 7-bag randomizer, wall kicks, ghost piece, hold, levels.</p>
-      <span class="play">Play Tetris →</span>
+  <div class="viewbar"><button id="viewToggle" type="button">☰ List view</button></div>
+  <main id="main">
+    <a class="card" href="asteroids.html">
+      <span class="ico">🚀</span>
+      <h2>Asteroids</h2>
+      <p>Rotate, thrust, shoot splitting rocks. Vector retro, screen-wrap, levels.</p>
+      <span class="play">Play Asteroids →</span>
     </a>
-
-    <a class="card" href="snake.html">
-      <span class="ico">🐍</span>
-      <h2>Snake</h2>
-      <p>Eat, grow, don't crash. Speed ramps up. Keyboard, swipe, or on-screen pad.</p>
-      <span class="play">Play Snake →</span>
-    </a>
-
 
     <a class="card" href="breakout.html">
       <span class="ico">🧱</span>
@@ -67,53 +69,11 @@ h1 span,.play{color:#7CFC00;}
       <span class="play">Play Breakout →</span>
     </a>
 
-    <a class="card" href="pong.html">
-      <span class="ico">🏓</span>
-      <h2>Pong</h2>
-      <p>The classic. Local 2-player, first to 11. Keyboard or two touch halves.</p>
-      <span class="play">Play Pong →</span>
-    </a>
-
-    <a class="card" href="invaders.html">
-      <span class="ico">👾</span>
-      <h2>Space Invaders</h2>
-      <p>Shoot the swarm before it reaches you. Waves, lives, score. Keyboard + touch.</p>
-      <span class="play">Play Space Invaders →</span>
-    </a>
-
     <a class="card" href="flappy.html">
       <span class="ico">🐤</span>
       <h2>Flappy</h2>
       <p>One button! Flap to thread the pipes. Single tap / Space, saved best.</p>
       <span class="play">Play Flappy →</span>
-    </a>
-
-    <a class="card" href="minesweeper.html">
-      <span class="ico">💣</span>
-      <h2>Minesweeper</h2>
-      <p>No timer pressure. Clear every safe cell, flag mines. 3 difficulties. First click safe.</p>
-      <span class="play">Play Minesweeper →</span>
-    </a>
-
-    <a class="card" href="memory.html">
-      <span class="ico">🧠</span>
-      <h2>Memory match</h2>
-      <p>Flip two, find pairs. No speed pressure. Move counter, several sizes.</p>
-      <span class="play">Play Memory →</span>
-    </a>
-
-    <a class="card" href="asteroids.html">
-      <span class="ico">🚀</span>
-      <h2>Asteroids</h2>
-      <p>Rotate, thrust, shoot splitting rocks. Vector retro, screen-wrap, levels.</p>
-      <span class="play">Play Asteroids →</span>
-    </a>
-
-    <a class="card" href="sokoban.html">
-      <span class="ico">📦</span>
-      <h2>Sokoban</h2>
-      <p>Pure logic. Push every box onto a goal. Undo, levels, no timer.</p>
-      <span class="play">Play Sokoban →</span>
     </a>
 
     <a class="card" href="frogger.html">
@@ -130,6 +90,20 @@ h1 span,.play{color:#7CFC00;}
       <span class="play">Play Match-3 →</span>
     </a>
 
+    <a class="card" href="memory.html">
+      <span class="ico">🧠</span>
+      <h2>Memory match</h2>
+      <p>Flip two, find pairs. No speed pressure. Move counter, several sizes.</p>
+      <span class="play">Play Memory →</span>
+    </a>
+
+    <a class="card" href="minesweeper.html">
+      <span class="ico">💣</span>
+      <h2>Minesweeper</h2>
+      <p>No timer pressure. Clear every safe cell, flag mines. 3 difficulties. First click safe.</p>
+      <span class="play">Play Minesweeper →</span>
+    </a>
+
     <a class="card" href="pacman.html">
       <span class="ico">🟡</span>
       <h2>Pac-Man</h2>
@@ -137,11 +111,25 @@ h1 span,.play{color:#7CFC00;}
       <span class="play">Play Pac-Man →</span>
     </a>
 
-    <a class="card" href="tron.html">
-      <span class="ico">🏍️</span>
-      <h2>Tron</h2>
-      <p>Light-cycles, local 2-player. Leave trails, don't crash. Last one moving wins.</p>
-      <span class="play">Play Tron →</span>
+    <a class="card" href="pong.html">
+      <span class="ico">🏓</span>
+      <h2>Pong</h2>
+      <p>The classic. Local 2-player, first to 11. Keyboard or two touch halves.</p>
+      <span class="play">Play Pong →</span>
+    </a>
+
+    <a class="card" href="snake.html">
+      <span class="ico">🐍</span>
+      <h2>Snake</h2>
+      <p>Eat, grow, don't crash. Speed ramps up. Keyboard, swipe, or on-screen pad.</p>
+      <span class="play">Play Snake →</span>
+    </a>
+
+    <a class="card" href="sokoban.html">
+      <span class="ico">📦</span>
+      <h2>Sokoban</h2>
+      <p>Pure logic. Push every box onto a goal. Undo, levels, no timer.</p>
+      <span class="play">Play Sokoban →</span>
     </a>
 
     <a class="card" href="solitaire.html">
@@ -151,6 +139,33 @@ h1 span,.play{color:#7CFC00;}
       <span class="play">Play Solitaire →</span>
     </a>
 
+    <a class="card" href="invaders.html">
+      <span class="ico">👾</span>
+      <h2>Space Invaders</h2>
+      <p>Shoot the swarm before it reaches you. Waves, lives, score. Keyboard + touch.</p>
+      <span class="play">Play Space Invaders →</span>
+    </a>
+
+    <a class="card" href="sudoku.html">
+      <span class="ico">🔢</span>
+      <h2>Sudoku</h2>
+      <p>Classic 9×9. Unique generated puzzles, difficulties, conflicts, undo + hint. No speed.</p>
+      <span class="play">Play Sudoku →</span>
+    </a>
+
+    <a class="card" href="tetris.html">
+      <span class="ico">🟦</span>
+      <h2>Tetris</h2>
+      <p>Stack falling blocks, clear lines. 7-bag randomizer, wall kicks, ghost piece, hold, levels.</p>
+      <span class="play">Play Tetris →</span>
+    </a>
+
+    <a class="card" href="tron.html">
+      <span class="ico">🏍️</span>
+      <h2>Tron</h2>
+      <p>Light-cycles, local 2-player. Leave trails, don't crash. Last one moving wins.</p>
+      <span class="play">Play Tron →</span>
+    </a>
   </main>
 
   <footer>
@@ -164,5 +179,12 @@ h1 span,.play{color:#7CFC00;}
 .coffee-btn:active{background:#14241a;}
 </style>
 <a class="coffee-btn" href="https://buymeacoffee.com/zastil" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+<script>
+(function(){var b=document.getElementById("viewToggle"),m=document.getElementById("main");
+  function apply(list){m.classList.toggle("list",list);b.textContent=list?"▦ Card view":"☰ List view";try{localStorage.setItem("aigames.view",list?"list":"cards");}catch(e){}}
+  var saved=false;try{saved=localStorage.getItem("aigames.view")==="list";}catch(e){}
+  apply(saved);b.addEventListener("click",function(){apply(!m.classList.contains("list"));});
+})();
+</script>
 </body>
 </html>
